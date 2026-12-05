@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+instance/
+*.swp
+*.swo
+*~
+.DS_Store
+.vscode/
+.idea/
+.vercel
+.env.local
+venv/
+.pytest_cache/
