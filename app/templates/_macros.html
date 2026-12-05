@@ -54,6 +54,22 @@
     <span class="etiqueta etiqueta-{{ mapa.get(status, 'pendente') }}">{{ status }}</span>
 {% endmacro %}
 
+{# Estado vazio: ilustração decorativa (alt=""), título, texto e botão de ação opcionais.
+   `imagem` é o nome do arquivo em static/img (ex.: "vazio-tarefas.svg").
+   `pequeno` reduz a ilustração (~120px) para cartões; `lazy` adia o carregamento
+   quando a imagem fica abaixo da primeira dobra. #}
+{% macro estado_vazio(imagem, titulo, texto=none, url_acao=none, texto_acao=none, icone_acao=none, pequeno=false, lazy=false) %}
+    <div class="estado-vazio {{ 'estado-vazio-pequeno' if pequeno }}">
+        <img src="{{ url_for('static', filename='img/' ~ imagem) }}" alt="" class="estado-vazio-imagem"
+             width="240" height="180"{% if lazy %} loading="lazy"{% endif %}/>
+        <h2 class="h5">{{ titulo }}</h2>
+        {% if texto %}<p class="estado-vazio-texto texto-suave text-body-secondary">{{ texto }}</p>{% endif %}
+        {% if url_acao %}
+            <a href="{{ url_acao }}" class="botao botao-primario {{ 'botao-pequeno' if pequeno }}">{% if icone_acao %}<span aria-hidden="true">{{ icone_acao }}</span> {% endif %}{{ texto_acao }}</a>
+        {% endif %}
+    </div>
+{% endmacro %}
+
 {% macro etiqueta_categoria(cat) %}
     <span class="etiqueta-categoria" style="--cor-cat: {{ cat.cor }}">{{ cat.icone }} {{ cat.nome }}</span>
 {% endmacro %}

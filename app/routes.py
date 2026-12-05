@@ -609,7 +609,7 @@ def relatorio_pdf():
     familia = familia_atual()
     dados = _dados_relatorio(_form_relatorio(), familia)
     periodo = f"Período: {dados['inicio']:%d/%m/%Y} a {dados['fim']:%d/%m/%Y} — {familia.nome}"
-    pdf = gerar_pdf("Relatório financeiro — Economia Doméstica Inteligente", periodo, dados["resumo"],
+    pdf = gerar_pdf("Relatório financeiro — Agenda Pessoal", periodo, dados["resumo"],
                     dados["movimentos"], dados["orcamento"], dados["fluxo"], familia.moeda)
     nome = f"relatorio_{dados['inicio']:%Y%m%d}_{dados['fim']:%Y%m%d}.pdf"
     return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f"attachment; filename={nome}"})
@@ -774,6 +774,11 @@ def membro_alternar(id_usuario):
 @app.errorhandler(404)
 def nao_encontrado(_erro):
     return render_template("erro.html", codigo=404, mensagem="Página ou registro não encontrado."), 404
+
+
+@app.errorhandler(403)
+def acesso_negado(_erro):
+    return render_template("erro.html", codigo=403, mensagem="Você não tem permissão para acessar esta página."), 403
 
 
 @app.errorhandler(400)

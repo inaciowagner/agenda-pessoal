@@ -1,10 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Erro {{ codigo }} · Economia Doméstica{% endblock %}
+{% from "_macros.html" import estado_vazio %}
+{% block title %}Erro {{ codigo }} · Agenda Pessoal{% endblock %}
 {% block content %}
-<section class="cartao vazio">
-    <p class="vazio-icone">🧐</p>
-    <h1 class="pagina-titulo">Erro {{ codigo }}</h1>
-    <p class="texto-suave">{{ mensagem }}</p>
-    <a href="{{ url_for('dashboard') }}" class="botao botao-primario">Voltar ao início</a>
+<section class="cartao pagina-erro">
+    {% if not current_user.is_authenticated %}
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Agenda Pessoal" class="acesso-logo"
+             width="186" height="56"/>
+    {% endif %}
+    {{ estado_vazio('erro-403.svg' if codigo == 403 else 'erro-404.svg', 'Erro ' ~ codigo, mensagem,
+                    url_for('dashboard') if current_user.is_authenticated else url_for('login'),
+                    'Voltar ao início' if current_user.is_authenticated else 'Ir para o login') }}
 </section>
 {% endblock %}

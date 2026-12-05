@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "_macros.html" import botao_excluir, paginacao, etiqueta_categoria %}
-{% block title %}Despesas · Economia Doméstica{% endblock %}
+{% from "_macros.html" import botao_excluir, paginacao, etiqueta_categoria, estado_vazio %}
+{% block title %}Despesas · Agenda Pessoal{% endblock %}
 {% block content %}
 <section class="pagina-cabecalho">
     <div>
@@ -33,7 +33,7 @@
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="6" class="tabela-vazia">Nenhuma despesa encontrada.</td></tr>
+            <tr><td colspan="6" class="tabela-vazia">{{ estado_vazio('vazio-financas.svg', 'Nenhuma despesa encontrada', 'Anote cada gasto para acompanhar as metas por categoria.' if not request.args else 'Nenhum resultado com esses filtros.', url_for('despesa_form'), 'Nova despesa', '+') }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

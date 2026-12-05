@@ -171,21 +171,21 @@ def gerar_pdf(titulo, periodo, resumo, movimentos, orcamento, serie, moeda):
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=1.5 * cm, rightMargin=1.5 * cm,
                             topMargin=1.5 * cm, bottomMargin=1.5 * cm, title=titulo)
     estilos = getSampleStyleSheet()
-    dourado = colors.HexColor("#a67c00")
+    roxo = colors.HexColor("#5B2E86")
     m = lambda v: formatar_moeda(v, moeda)  # noqa: E731
 
     def tabela(dados, larguras):
         t = Table(dados, colWidths=larguras, repeatRows=1)
         t.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), dourado), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("BACKGROUND", (0, 0), (-1, 0), roxo), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("FONTSIZE", (0, 0), (-1, -1), 8), ("ALIGN", (-1, 1), (-1, -1), "RIGHT"),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#fff6dc")]),
-            ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#d9c48a")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1EAF8")]),
+            ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#E4D8F1")),
         ]))
         return t
 
     h2 = estilos["Heading2"]
-    h2.textColor = dourado
+    h2.textColor = roxo
     conteudo = [Paragraph(titulo, estilos["Title"]), Paragraph(periodo, estilos["Normal"]), Spacer(1, 10),
                 tabela([["Receitas", "Despesas", "Saldo do período"],
                         [m(resumo["receitas"]), m(resumo["despesas"]), m(resumo["saldo"])]], [6 * cm] * 3)]

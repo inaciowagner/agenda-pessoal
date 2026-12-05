@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import etiqueta_status, etiqueta_categoria %}
-{% block title %}Dashboard · Economia Doméstica Inteligente{% endblock %}
+{% block title %}Dashboard · Agenda Pessoal{% endblock %}
 {% block content %}
 <section class="pagina-cabecalho">
     <div>
@@ -134,13 +134,13 @@
     const dados = {{ graficos|tojson }};
     const moeda = v => v.toLocaleString('pt-BR', {style: 'currency', currency: '{{ moeda }}'});
     Chart.defaults.font.family = 'Inter, sans-serif';
-    Chart.defaults.color = '#5b4a1a';
+    Chart.defaults.color = '#6b5d78';
 
     const elCat = document.getElementById('grafico-categorias');
     if (elCat) {
         new Chart(elCat, {
             type: 'doughnut',
-            data: {labels: dados.categorias.rotulos, datasets: [{data: dados.categorias.valores, backgroundColor: dados.categorias.cores, borderWidth: 2, borderColor: '#fffdf6'}]},
+            data: {labels: dados.categorias.rotulos, datasets: [{data: dados.categorias.valores, backgroundColor: dados.categorias.cores, borderWidth: 2, borderColor: '#ffffff'}]},
             options: {maintainAspectRatio: false, cutout: '62%', plugins: {legend: {position: 'right'},
                 tooltip: {callbacks: {label: c => `${c.label}: ${moeda(c.parsed)}`}}}}
         });

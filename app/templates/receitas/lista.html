@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "_macros.html" import botao_excluir, paginacao, etiqueta_categoria %}
-{% block title %}Receitas · Economia Doméstica{% endblock %}
+{% from "_macros.html" import botao_excluir, paginacao, etiqueta_categoria, estado_vazio %}
+{% block title %}Receitas · Agenda Pessoal{% endblock %}
 {% block content %}
 <section class="pagina-cabecalho">
     <div>
@@ -33,7 +33,7 @@
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="6" class="tabela-vazia">Nenhuma receita encontrada.</td></tr>
+            <tr><td colspan="6" class="tabela-vazia">{{ estado_vazio('vazio-financas.svg', 'Nenhuma receita encontrada', 'Registre salários, bolsas, serviços e outras entradas de dinheiro.' if not request.args else 'Nenhum resultado com esses filtros.', url_for('receita_form'), 'Nova receita', '+') }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

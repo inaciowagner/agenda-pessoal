@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "_macros.html" import botao_excluir, paginacao, etiqueta_status, etiqueta_categoria %}
-{% block title %}Contas a pagar · Economia Doméstica{% endblock %}
+{% from "_macros.html" import botao_excluir, paginacao, etiqueta_status, etiqueta_categoria, estado_vazio %}
+{% block title %}Contas a pagar · Agenda Pessoal{% endblock %}
 {% block content %}
 <section class="pagina-cabecalho">
     <div>
@@ -43,7 +43,7 @@
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="6" class="tabela-vazia">Nenhuma conta encontrada. 🎉</td></tr>
+            <tr><td colspan="6" class="tabela-vazia">{{ estado_vazio('vazio-tudo-certo.svg', 'Nenhuma conta em aberto' if status == 'abertas' else 'Nenhuma conta encontrada', 'Tudo pago por aqui. Cadastre boletos e contas mensais para receber lembretes antes do vencimento.' if status == 'abertas' else 'Nenhum resultado com esses filtros.', url_for('conta_pagar_form'), 'Nova conta', '+') }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

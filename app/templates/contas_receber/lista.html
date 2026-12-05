@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "_macros.html" import botao_excluir, paginacao, etiqueta_status, etiqueta_categoria %}
-{% block title %}Contas a receber · Economia Doméstica{% endblock %}
+{% from "_macros.html" import botao_excluir, paginacao, etiqueta_status, etiqueta_categoria, estado_vazio %}
+{% block title %}Contas a receber · Agenda Pessoal{% endblock %}
 {% block content %}
 <section class="pagina-cabecalho">
     <div>
@@ -42,7 +42,7 @@
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="6" class="tabela-vazia">Nenhum valor a receber encontrado.</td></tr>
+            <tr><td colspan="6" class="tabela-vazia">{{ estado_vazio('vazio-tudo-certo.svg', 'Nada a receber em aberto' if status == 'abertas' else 'Nenhum valor a receber encontrado', 'Cadastre reembolsos, serviços e acordos para não esquecer de cobrar.' if status == 'abertas' else 'Nenhum resultado com esses filtros.', url_for('conta_receber_form'), 'Novo valor a receber', '+') }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

@@ -1,0 +1,21 @@
+{# Layout das telas de acesso (login e criar conta).
+   A partir de 992px: painel ilustrado à esquerda e formulário à direita.
+   Abaixo disso: só o formulário, centralizado, com o logo. #}
+{% extends "base.html" %}
+{% block body_class %}pagina-acesso{% endblock %}
+{% block mensagens %}{% endblock %}
+{% block content %}
+<section class="acesso">
+    <div class="acesso-painel">
+        <img src="{{ url_for('static', filename='img/login-ilustracao.svg') }}" alt="" class="acesso-ilustracao"
+             width="640" height="540"/>
+        <p class="acesso-frase">Tarefas do dia a dia e finanças da casa, em um só lugar e sem esquecer nada</p>
+    </div>
+    <div class="acesso-lado-form">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Agenda Pessoal" class="acesso-logo"
+             width="186" height="56"/>
+        {% include "_mensagens.html" %}
+        {% block formulario %}{% endblock %}
+    </div>
+</section>
+{% endblock %}

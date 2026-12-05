@@ -3,26 +3,46 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>{% block title %}Economia Doméstica Inteligente{% endblock %}</title>
+    <title>{% block title %}Agenda Pessoal{% endblock %}</title>
+    {% set descricao = "Tarefas diárias, semanais e pontuais junto com as finanças da casa: lembretes, contas a pagar, metas e relatórios em um só lugar." %}
+    <meta name="description" content="{{ descricao }}"/>
+    <meta name="theme-color" content="#4B2A63"/>
+
+    {# Favicon SVG com fallback .ico, ícone do iOS e manifest (PWA) #}
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml"/>
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="16x16 32x32 48x48"/>
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}"/>
+    <link rel="manifest" href="{{ url_for('static', filename='img/site.webmanifest') }}"/>
+
+    {# Prévia de link (WhatsApp, redes sociais) #}
+    <meta property="og:type" content="website"/>
+    <meta property="og:site_name" content="Agenda Pessoal"/>
+    <meta property="og:title" content="{{ self.title() }}"/>
+    <meta property="og:description" content="{{ descricao }}"/>
+    <meta property="og:image" content="{{ url_for('static', filename='img/og-image.png', _external=True) }}"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:locale" content="pt_BR"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap"/>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/estilo.css') }}"/>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>"/>
     {% block styles %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% if current_user.is_authenticated %}
     <header class="cabecalho">
         <a href="{{ url_for('dashboard') }}" class="cabecalho-logo">
-            <span class="cabecalho-logo-icone">💰</span>
-            <span class="cabecalho-logo-texto">Economia Doméstica<small>Inteligente</small></span>
+            <img src="{{ url_for('static', filename='img/logo-branco.svg') }}" alt="Agenda Pessoal" width="119" height="36"/>
         </a>
 
         <input type="checkbox" id="menu-toggle" class="cabecalho-toggle" aria-label="Abrir menu"/>
         <label for="menu-toggle" class="cabecalho-toggle-botao" aria-hidden="true">☰</label>
 
         {% set ep = request.endpoint or '' %}
-        <nav class="cabecalho-menu">
+        <nav class="cabecalho-menu" aria-label="Menu principal">
+            {% block menu %}
             <a href="{{ url_for('dashboard') }}" class="cabecalho-menu-item {{ 'ativo' if ep == 'dashboard' }}">Dashboard</a>
             <a href="{{ url_for('receitas') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('receita') }}">Receitas</a>
             <a href="{{ url_for('despesas') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('despesa') }}">Despesas</a>
@@ -30,6 +50,7 @@
             <a href="{{ url_for('contas_receber') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('conta_receber') or ep == 'contas_receber' }}">A receber</a>
             <a href="{{ url_for('relatorios') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('relatorio') }}">Relatórios</a>
             <a href="{{ url_for('configuracoes') }}" class="cabecalho-menu-item {{ 'ativo' if ep in ['configuracoes','categorias','categoria_form','metas','perfil','membros'] }}">Configurações</a>
+            {% endblock %}
             <form action="{{ url_for('logout') }}" method="POST" class="cabecalho-sair">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 <span class="cabecalho-usuario" title="{{ current_user.familia.nome }}">{{ current_user.nome.split()[0] }}</span>
@@ -40,21 +61,13 @@
 {% endif %}
 
     <main class="conteudo">
-        {% with mensagens = get_flashed_messages(with_categories=true) %}
-            {% if mensagens %}
-            <div class="mensagens">
-                {% for categoria, mensagem in mensagens %}
-                    <div class="mensagem mensagem-{{ categoria if categoria in ['sucesso','erro','alerta'] else 'alerta' }}" role="alert">{{ mensagem }}</div>
-                {% endfor %}
-            </div>
-            {% endif %}
-        {% endwith %}
+        {% block mensagens %}{% include "_mensagens.html" %}{% endblock %}
 
         {% block content %}{% endblock %}
     </main>
 
     <footer class="rodape">
-        <p class="rodape-texto">Economia Doméstica Inteligente · {{ hoje.year }} · Gestão financeira familiar</p>
+        <p class="rodape-texto">Agenda Pessoal · {{ hoje.year }} · Tarefas e finanças da casa</p>
     </footer>
 
     {% block scripts %}{% endblock %}

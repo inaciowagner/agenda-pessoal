@@ -1,5 +1,5 @@
 """
-Inicialização da aplicação Economia Doméstica Inteligente.
+Inicialização da aplicação Agenda Pessoal (fork da Economia Doméstica Inteligente).
 
 Segue a mesma organização do projeto de referência (FakePinterest):
     app/__init__.py  -> cria o Flask, as extensões e a configuração

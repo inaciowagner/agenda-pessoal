@@ -1,17 +1,18 @@
 # PostgreSQL local para desenvolvimento:  docker compose up -d
+# Porta 5433 no host para não conflitar com outros Postgres da máquina.
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: economia_domestica_db
+    container_name: agenda_pessoal_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: economia
-      POSTGRES_PASSWORD: economia
-      POSTGRES_DB: economia_domestica
+      POSTGRES_USER: agenda
+      POSTGRES_PASSWORD: agenda
+      POSTGRES_DB: agenda_pessoal
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
-      - dados_postgres:/var/lib/postgresql/data
+      - dados_agenda:/var/lib/postgresql/data
 
 volumes:
-  dados_postgres:
+  dados_agenda:
