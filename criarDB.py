@@ -4,16 +4,18 @@ criarDB.py — cria as tabelas no PostgreSQL e (opcionalmente) popula dados de d
 Uso (com o ambiente virtual ativo e o .env configurado):
     python criarDB.py           -> cria as tabelas que ainda não existem
     python criarDB.py --demo    -> APAGA TUDO e recria com uma família de demonstração
+                                   (finanças + tarefas com 4 semanas de histórico)
                                    login: demo@familia.com   senha: demo12345
 """
 
 import random
 import sys
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 
 from app import app, bcrypt, data_hoje, database
-from app.models import Categoria, ContaPagar, ContaReceber, Despesa, Familia, Receita, Usuario
+from app.agenda import gerar_ocorrencias
+from app.models import Categoria, ContaPagar, ContaReceber, Despesa, Familia, Ocorrencia, Receita, Tarefa, Usuario
 from app.routes import criar_categorias_padrao
 from app.utils import atualizar_status_vencidos, somar_meses
 
@@ -107,9 +109,66 @@ def popular_demo():
     ])
     database.session.commit()
     atualizar_status_vencidos(familia.id)
+    popular_tarefas_demo(familia, admin, membro, cat, hoje)
     print("Banco de demonstração criado.")
     print("  Login administrador: demo@familia.com / demo12345")
     print("  Login membro:        bruno@familia.com / demo12345")
+
+
+def popular_tarefas_demo(familia, admin, membro, cat, hoje):
+    """Rotinas diárias, semanais e pontuais, com 4 semanas de histórico (~75% feitas)."""
+    inicio = hoje - timedelta(days=28)
+    t = lambda **kw: Tarefa(familia_id=familia.id, **kw)  # noqa: E731
+    tarefas = [
+        t(titulo="Tomar o remédio da pressão", tipo="diaria", data=inicio, horario=time(8, 0), prioridade=3,
+          categoria=cat["Saúde e remédios"], responsavel=admin,
+          descricao="1 comprimido em jejum, com um copo d'água.\nCaixa na porta da geladeira."),
+        t(titulo="Dar comida para o cachorro", tipo="diaria", data=inicio, horario=time(7, 30),
+          categoria=cat["Casa"], responsavel=membro),
+        t(titulo="Arrumar a cama", tipo="diaria", data=inicio, categoria=cat["Autocuidado"], prioridade=1),
+        t(titulo="Revisar os gastos do dia", tipo="diaria", data=inicio, horario=time(21, 0),
+          categoria=cat["Finanças"], responsavel=admin, descricao="Abrir Despesas e lançar o que foi gasto hoje."),
+        t(titulo="Colocar o lixo reciclável na rua", tipo="semanal", dias=[1, 4], data=inicio, horario=time(19, 0),
+          categoria=cat["Casa"], responsavel=membro),
+        t(titulo="Feira da semana", tipo="semanal", dias=[5], data=inicio, horario=time(9, 0), categoria=cat["Casa"]),
+        t(titulo="Aula de inglês", tipo="semanal", dias=[0, 2], data=inicio, horario=time(18, 30),
+          categoria=cat["Estudos"], responsavel=admin),
+        t(titulo="Ligar para a mãe", tipo="semanal", dias=[6], data=inicio, categoria=cat["Família"]),
+        t(titulo="Regar as plantas", tipo="semanal", dias=[0, 3], data=inicio, categoria=cat["Casa"], prioridade=1),
+        t(titulo="Renovar a receita do remédio", tipo="pontual", data=hoje - timedelta(days=2), prioridade=3,
+          categoria=cat["Saúde e remédios"], responsavel=admin),
+        t(titulo="Pagar a conta de luz", tipo="pontual", data=hoje, horario=time(12, 0),
+          categoria=cat["Finanças"], descricao="Está em Contas a pagar: depois de pagar, dê baixa lá também."),
+        t(titulo="Levar o carro na revisão", tipo="pontual", data=hoje + timedelta(days=3), horario=time(10, 0),
+          categoria=cat["Casa"], responsavel=membro),
+        t(titulo="Consulta no dentista", tipo="pontual", data=hoje + timedelta(days=8), horario=time(15, 30),
+          categoria=cat["Saúde e remédios"], responsavel=admin),
+        t(titulo="Entregar trabalho da pós", tipo="pontual", data=hoje - timedelta(days=9), categoria=cat["Estudos"]),
+    ]
+    database.session.add_all(tarefas)
+    database.session.commit()
+    gerar_ocorrencias(familia.id, inicio, hoje)
+    for oc in Ocorrencia.query.filter(Ocorrencia.familia_id == familia.id, Ocorrencia.data < hoje):
+        if oc.tarefa.titulo == "Renovar a receita do remédio":
+            continue                                 # fica atrasada, para aparecer em "Ficaram para trás"
+        sorteio = random.random()
+        if sorteio < .76:
+            oc.status, oc.concluida_por_id = "feita", (oc.tarefa.responsavel_id or random.choice([admin.id, membro.id]))
+            oc.concluida_em = datetime.combine(oc.data, oc.tarefa.horario or time(12, 0), tzinfo=timezone.utc)
+        elif sorteio < .84:
+            oc.status = "pulada"
+    # Últimos dias todos feitos, para a sequência começar com alguns dias
+    for oc in Ocorrencia.query.filter(Ocorrencia.familia_id == familia.id,
+                                      Ocorrencia.data.between(hoje - timedelta(days=3), hoje - timedelta(days=1))):
+        if oc.tarefa.tipo != "pontual":
+            oc.status, oc.concluida_por_id = "feita", oc.tarefa.responsavel_id or admin.id
+            oc.concluida_em = datetime.combine(oc.data, time(12, 0), tzinfo=timezone.utc)
+    # Hoje: as duas primeiras da manhã já feitas
+    for oc in Ocorrencia.query.join(Tarefa).filter(Ocorrencia.familia_id == familia.id, Ocorrencia.data == hoje,
+                                                   Tarefa.horario <= time(8, 0)):
+        oc.status, oc.concluida_por_id = "feita", oc.tarefa.responsavel_id or admin.id
+        oc.concluida_em = datetime.now(timezone.utc)
+    database.session.commit()
 
 
 with app.app_context():

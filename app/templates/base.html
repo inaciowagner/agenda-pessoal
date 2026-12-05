@@ -44,10 +44,16 @@
         <nav class="cabecalho-menu" aria-label="Menu principal">
             {% block menu %}
             <a href="{{ url_for('dashboard') }}" class="cabecalho-menu-item {{ 'ativo' if ep == 'dashboard' }}">Dashboard</a>
+            <span class="cabecalho-menu-separador" aria-hidden="true"></span>
+            <a href="{{ url_for('hoje') }}" class="cabecalho-menu-item {{ 'ativo' if ep == 'hoje' }}">Hoje</a>
+            <a href="{{ url_for('semana') }}" class="cabecalho-menu-item {{ 'ativo' if ep == 'semana' }}">Semana</a>
+            <a href="{{ url_for('tarefas') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('tarefa') }}">Tarefas</a>
+            <span class="cabecalho-menu-separador" aria-hidden="true"></span>
             <a href="{{ url_for('receitas') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('receita') }}">Receitas</a>
             <a href="{{ url_for('despesas') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('despesa') }}">Despesas</a>
             <a href="{{ url_for('contas_pagar') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('conta_pagar') or ep == 'contas_pagar' }}">A pagar</a>
             <a href="{{ url_for('contas_receber') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('conta_receber') or ep == 'contas_receber' }}">A receber</a>
+            <span class="cabecalho-menu-separador" aria-hidden="true"></span>
             <a href="{{ url_for('relatorios') }}" class="cabecalho-menu-item {{ 'ativo' if ep.startswith('relatorio') }}">Relatórios</a>
             <a href="{{ url_for('configuracoes') }}" class="cabecalho-menu-item {{ 'ativo' if ep in ['configuracoes','categorias','categoria_form','metas','perfil','membros'] }}">Configurações</a>
             {% endblock %}

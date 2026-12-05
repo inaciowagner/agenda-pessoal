@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import campo %}
+{% block title %}{{ titulo }} · Agenda Pessoal{% endblock %}
+{% block content %}
+<section class="pagina-cabecalho">
+    <div>
+        <a href="{{ url_for('hoje') if request.args.get('voltar') == 'hoje' else url_for('tarefas') }}" class="pagina-voltar">‹ Voltar</a>
+        <h1 class="pagina-titulo">{{ titulo }}</h1>
+    </div>
+</section>
+<form method="POST" class="cartao formulario" id="form-tarefa">
+    {{ form.hidden_tag() }}
+    <div class="formulario-grade">
+        {{ campo(form.titulo, "formulario-campo-largo") }}
+        {{ campo(form.tipo) }}
+        {{ campo(form.data) }}
+        <div class="formulario-campo formulario-campo-largo dias-semana {{ 'formulario-campo-invalido' if form.dias.errors }}" data-so-tipo="semanal">
+            <span class="formulario-rotulo">{{ form.dias.label.text }}</span>
+            {{ form.dias(class="dias-semana-lista") }}
+            <div class="botoes">
+                <button type="button" class="botao botao-fantasma botao-pequeno" data-dias="0,1,2,3,4">Dias úteis</button>
+                <button type="button" class="botao botao-fantasma botao-pequeno" data-dias="5,6">Fim de semana</button>
+            </div>
+            {% for erro in form.dias.errors %}<p class="formulario-erro">{{ erro }}</p>{% endfor %}
+        </div>
+        <div data-so-tipo="diaria semanal">{{ campo(form.data_fim) }}</div>
+        {{ campo(form.horario) }}
+        {{ campo(form.prioridade) }}
+        {{ campo(form.categoria_id) }}
+        {{ campo(form.responsavel_id) }}
+        {{ campo(form.descricao, "formulario-campo-largo") }}
+        {{ campo(form.ativa, "formulario-campo-largo") }}
+    </div>
+    <p class="texto-suave" id="ajuda-tipo"></p>
+    <div class="formulario-acoes">
+        <a href="{{ url_for('hoje') if request.args.get('voltar') == 'hoje' else url_for('tarefas') }}" class="botao botao-fantasma">Cancelar</a>
+        {{ form.botao(class="botao botao-primario") }}
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Mostra só os campos que fazem sentido para o tipo de repetição escolhido
+    (function () {
+        const form = document.getElementById('form-tarefa');
+        const tipo = form.querySelector('[name="tipo"]');
+        const ajuda = document.getElementById('ajuda-tipo');
+        const textos = {
+            diaria: 'Aparece todos os dias na tela Hoje, a partir da data de início.',
+            semanal: 'Aparece só nos dias da semana marcados.',
+            pontual: 'Aparece uma única vez, na data escolhida. Se não for feita, fica em "Ficaram para trás".'
+        };
+        function atualizar() {
+            form.querySelectorAll('[data-so-tipo]').forEach(el => {
+                el.hidden = !el.dataset.soTipo.split(' ').includes(tipo.value);
+            });
+            ajuda.textContent = textos[tipo.value] || '';
+        }
+        form.querySelectorAll('[data-dias]').forEach(botao => botao.addEventListener('click', () => {
+            const dias = botao.dataset.dias.split(',');
+            form.querySelectorAll('[name="dias"]').forEach(c => { c.checked = dias.includes(c.value); });
+        }));
+        tipo.addEventListener('change', atualizar);
+        atualizar();
+    })();
+</script>
+{% endblock %}

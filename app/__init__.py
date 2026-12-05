@@ -96,9 +96,29 @@ def formatar_data(valor):
     return valor.strftime("%d/%m/%Y") if valor else "—"
 
 
+DIAS_EXTENSO = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+MESES_EXTENSO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+                 "outubro", "novembro", "dezembro"]
+
+
+@app.template_filter("data_extenso")
+def formatar_data_extenso(valor, com_dia_semana=True):
+    """Ex.: sexta-feira, 5 de dezembro"""
+    if not valor:
+        return "—"
+    texto = f"{valor.day} de {MESES_EXTENSO[valor.month - 1]}"
+    return f"{DIAS_EXTENSO[valor.weekday()]}, {texto}" if com_dia_semana else texto
+
+
+@app.template_filter("hora")
+def formatar_hora(valor):
+    return valor.strftime("%H:%M") if valor else ""
+
+
 @app.context_processor
 def injetar_globais():
     return {"hoje": data_hoje()}
 
 
 from app import routes  # noqa: E402,F401  (import no final evita import circular)
+from app import routes_agenda  # noqa: E402,F401

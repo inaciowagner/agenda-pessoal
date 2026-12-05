@@ -6,6 +6,8 @@ Rotas e regras de negócio, organizadas por módulo:
     3. Receitas              7. Relatórios
     4. Despesas              8. Configurações
 
+A agenda de tarefas (Hoje, Semana, Tarefas) fica em routes_agenda.py.
+
 Toda consulta é filtrada por current_user.familia_id: cada família só vê os
 próprios dados. Exclusões e baixas são sempre POST com token CSRF.
 """
@@ -40,6 +42,10 @@ CATEGORIAS_PADRAO = [
     ("Educação", "despesa", "#6c5ce7", "📚"), ("Lazer", "despesa", "#e84393", "🎉"),
     ("Despesas fixas", "despesa", "#7f8c8d", "📌"), ("Despesas variáveis", "despesa", "#16a085", "🔀"),
     ("Impostos e tributos", "despesa", "#8e44ad", "🏛️"),
+    ("Casa", "tarefa", "#a67c00", "🏠"), ("Saúde e remédios", "tarefa", "#c0392b", "🩺"),
+    ("Trabalho", "tarefa", "#4f7cac", "💼"), ("Estudos", "tarefa", "#6c5ce7", "📚"),
+    ("Família", "tarefa", "#e84393", "👪"), ("Finanças", "tarefa", "#2e8b57", "💳"),
+    ("Autocuidado", "tarefa", "#16a085", "💡"),
 ]
 
 
@@ -653,14 +659,14 @@ def categorias():
 def categoria_form(id_categoria=None):
     categoria = obter_da_familia(Categoria, id_categoria) if id_categoria else None
     form = FormCategoria(obj=categoria)
-    if request.method == "GET" and not categoria and request.args.get("tipo") in ("receita", "despesa"):
+    if request.method == "GET" and not categoria and request.args.get("tipo") in ("receita", "despesa", "tarefa"):
         form.tipo.data = request.args["tipo"]
     if form.validate_on_submit():
         if categoria is None:
             categoria = Categoria(familia_id=current_user.familia_id)
             database.session.add(categoria)
         form.populate_obj(categoria)
-        if categoria.tipo == "receita":
+        if categoria.tipo != "despesa":
             categoria.meta_mensal = None
         try:
             database.session.commit()

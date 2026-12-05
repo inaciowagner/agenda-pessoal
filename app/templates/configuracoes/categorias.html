@@ -2,14 +2,15 @@
 {% block title %}Categorias · Agenda Pessoal{% endblock %}
 {% block content %}
 <section class="pagina-cabecalho"><div><h1 class="pagina-titulo">Configurações</h1>
-    <p class="pagina-subtitulo">Categorias personalizadas de receitas e despesas</p></div>
+    <p class="pagina-subtitulo">Categorias personalizadas de tarefas, receitas e despesas</p></div>
     <div class="botoes">
+        <a href="{{ url_for('categoria_form', tipo='tarefa') }}" class="botao botao-fantasma">+ Categoria de tarefa</a>
         <a href="{{ url_for('categoria_form', tipo='receita') }}" class="botao botao-fantasma">+ Categoria de receita</a>
         <a href="{{ url_for('categoria_form', tipo='despesa') }}" class="botao botao-primario">+ Categoria de despesa</a>
     </div></section>
 {% include "configuracoes/_abas.html" %}
-<div class="grade grade-2">
-{% for tipo, titulo in [('receita','Receitas'),('despesa','Despesas')] %}
+<div class="grade grade-3">
+{% for tipo, titulo in [('tarefa','Tarefas'),('receita','Receitas'),('despesa','Despesas')] %}
     <section class="cartao">
         <h2 class="cartao-titulo">{{ titulo }}</h2>
         <ul class="lista-categorias">

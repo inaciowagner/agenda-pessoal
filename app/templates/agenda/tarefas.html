@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import botao_excluir, estado_vazio %}
+{% block title %}Tarefas · Agenda Pessoal{% endblock %}
+{% block content %}
+<section class="pagina-cabecalho">
+    <div>
+        <h1 class="pagina-titulo">Tarefas</h1>
+        <p class="pagina-subtitulo">Rotinas diárias, semanais e compromissos pontuais</p>
+    </div>
+    <a href="{{ url_for('tarefa_form') }}" class="botao botao-primario">+ Nova tarefa</a>
+</section>
+
+<form method="GET" class="cartao filtros">
+    <div class="formulario-campo">
+        <label class="formulario-rotulo" for="filtro-tipo">Repetição</label>
+        <select id="filtro-tipo" name="tipo" class="formulario-entrada">
+            <option value="">Todas</option>
+            {% for chave, info in TIPOS_TAREFA.items() %}<option value="{{ chave }}" {{ 'selected' if tipo == chave }}>{{ info.icone }} {{ info.rotulo }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="formulario-campo">
+        <label class="formulario-rotulo" for="filtro-situacao">Situação</label>
+        <select id="filtro-situacao" name="situacao" class="formulario-entrada">
+            {% for valor, rotulo in [('ativas','Ativas'),('inativas','Pausadas'),('todas','Todas')] %}<option value="{{ valor }}" {{ 'selected' if situacao == valor }}>{{ rotulo }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="filtros-acoes">
+        <button type="submit" class="botao botao-primario">Filtrar</button>
+        <a href="{{ url_for('tarefas') }}" class="botao botao-fantasma">Limpar</a>
+    </div>
+</form>
+
+{% if not total %}
+<section class="cartao">
+    {{ estado_vazio('vazio-tarefas.svg', 'Nenhuma tarefa cadastrada' if not request.args else 'Nenhuma tarefa com esses filtros',
+                    'Comece pelo que você mais esquece: o remédio, uma conta, o lixo de terça.',
+                    url_for('tarefa_form'), 'Criar a primeira tarefa', '+') }}
+</section>
+{% endif %}
+
+{% for chave, lista in grupos.items() if lista %}
+{% set info = TIPOS_TAREFA[chave] %}
+<section class="cartao tabela-cartao">
+    <div class="tabela-resumo"><strong class="cartao-titulo-inline">{{ info.icone }} {{ info.rotulo }}s</strong> {{ lista|length }} tarefa(s)</div>
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead><tr><th>Tarefa</th><th>{{ 'Data' if chave == 'pontual' else 'Quando' }}</th><th>Horário</th><th>Categoria</th><th>Responsável</th><th class="acoes">Ações</th></tr></thead>
+        <tbody>
+        {% for t in lista %}
+            <tr class="{{ 'linha-inativa' if not t.ativa }}">
+                <td data-rotulo="Tarefa"><strong>{{ t.titulo }}</strong>
+                    {% if t.prioridade == 3 %}<span class="selo selo-alerta">❗ alta</span>{% elif t.prioridade == 1 %}<span class="selo">baixa</span>{% endif %}
+                    {% if not t.ativa %}<span class="selo">pausada</span>{% endif %}
+                    {% if t.descricao %}<small class="tabela-obs">{{ t.descricao|truncate(90) }}</small>{% endif %}</td>
+                <td data-rotulo="Quando">{{ t.descricao_recorrencia }}
+                    {% if t.tipo != 'pontual' %}<small class="tabela-obs">desde {{ t.data|data }}{% if t.data_fim %} até {{ t.data_fim|data }}{% endif %}</small>{% endif %}</td>
+                <td data-rotulo="Horário">{{ t.horario|hora or '—' }}</td>
+                <td data-rotulo="Categoria">{% if t.categoria %}<span class="etiqueta-categoria" style="--cor-cat: {{ t.categoria.cor }}">{{ t.categoria.icone }} {{ t.categoria.nome }}</span>{% else %}—{% endif %}</td>
+                <td data-rotulo="Responsável">{{ t.responsavel.nome if t.responsavel else 'Qualquer pessoa' }}</td>
+                <td class="acoes">
+                    <a href="{{ url_for('tarefa_form', id_tarefa=t.id) }}" class="botao-icone" title="Editar" aria-label="Editar “{{ t.titulo }}”">✎</a>
+                    <form action="{{ url_for('tarefa_alternar', id_tarefa=t.id) }}" method="POST" class="acao-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        <button class="botao botao-fantasma botao-pequeno">{{ 'Pausar' if t.ativa else 'Reativar' }}</button>
+                    </form>
+                    {{ botao_excluir(url_for('tarefa_excluir', id_tarefa=t.id), 'Excluir esta tarefa e todo o histórico dela? Para manter o histórico, use Pausar.') }}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+{% endfor %}
+{% endblock %}

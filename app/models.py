@@ -63,7 +63,7 @@ class Usuario(database.Model, UserMixin):
 
 
 class Categoria(database.Model):
-    """Categoria personalizável de receita ou despesa."""
+    """Categoria personalizável de receita, despesa ou tarefa."""
     __table_args__ = (
         database.UniqueConstraint("familia_id", "tipo", "nome", name="uq_categoria_familia_tipo_nome"),
     )
@@ -71,7 +71,7 @@ class Categoria(database.Model):
     familia_id = database.Column(database.Integer, database.ForeignKey("familia.id", ondelete="CASCADE"),
                                  nullable=False, index=True)
     nome = database.Column(database.String(60), nullable=False)
-    tipo = database.Column(database.String(10), nullable=False)               # receita | despesa
+    tipo = database.Column(database.String(10), nullable=False)               # receita | despesa | tarefa
     cor = database.Column(database.String(7), nullable=False, default="#bf9b30")
     icone = database.Column(database.String(8), nullable=False, default="💰")
     ativa = database.Column(database.Boolean, nullable=False, default=True)
@@ -186,3 +186,108 @@ class ContaReceber(database.Model):
     @property
     def aberta(self):
         return self.status in ("Previsto", "Em Atraso")
+
+
+# =============================================================== AGENDA DE TAREFAS
+# Tipos de tarefa, status das ocorrências e prioridades ficam centralizados aqui:
+# rótulos, ícones e cores vêm SEMPRE destes dicts (templates, gráficos e PDF).
+TIPOS_TAREFA = {
+    "diaria": {"rotulo": "Diária", "icone": "☀️", "cor": "#5B2E86"},
+    "semanal": {"rotulo": "Semanal", "icone": "📅", "cor": "#0D6EFD"},
+    "pontual": {"rotulo": "Pontual", "icone": "📌", "cor": "#E07A2F"},
+}
+STATUS_OCORRENCIA = {
+    "pendente": {"rotulo": "Pendente", "cor": "#B48CD9"},
+    "feita": {"rotulo": "Feita", "cor": "#198754"},
+    "adiada": {"rotulo": "Adiada", "cor": "#FFC107"},
+    "pulada": {"rotulo": "Pulada", "cor": "#8A8A8A"},
+}
+PRIORIDADES = {1: "Baixa", 2: "Normal", 3: "Alta"}
+DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]   # índice = date.weekday()
+
+
+class Tarefa(database.Model):
+    """
+    Regra de uma tarefa. Cada dia em que ela acontece vira uma Ocorrencia.
+
+    - diaria:  todo dia a partir de `data` (até `data_fim`, se houver);
+    - semanal: nos `dias_semana` ("0,2,4" = seg, qua, sex) a partir de `data`;
+    - pontual: uma única vez, em `data`.
+    """
+    __table_args__ = (database.Index("ix_tarefa_familia_ativa", "familia_id", "ativa"),)
+    id = database.Column(database.Integer, primary_key=True)
+    familia_id = database.Column(database.Integer, database.ForeignKey("familia.id", ondelete="CASCADE"), nullable=False)
+    categoria_id = database.Column(database.Integer, database.ForeignKey("categoria.id", ondelete="SET NULL"))
+    responsavel_id = database.Column(database.Integer, database.ForeignKey("usuario.id", ondelete="SET NULL"))
+    titulo = database.Column(database.String(120), nullable=False)
+    descricao = database.Column(database.Text)
+    tipo = database.Column(database.String(10), nullable=False, default="pontual")
+    dias_semana = database.Column(database.String(20))            # só para semanal
+    data = database.Column(database.Date, nullable=False, default=data_hoje)   # dia (pontual) ou início
+    data_fim = database.Column(database.Date)                     # fim opcional das recorrentes
+    horario = database.Column(database.Time)
+    prioridade = database.Column(database.SmallInteger, nullable=False, default=2)
+    ativa = database.Column(database.Boolean, nullable=False, default=True)
+    criado_em = database.Column(database.DateTime(timezone=True), nullable=False, default=agora)
+
+    categoria = database.relationship("Categoria")
+    responsavel = database.relationship("Usuario")
+    ocorrencias = database.relationship("Ocorrencia", back_populates="tarefa", cascade="all, delete-orphan",
+                                        passive_deletes=True, lazy="dynamic")
+
+    @property
+    def dias(self):
+        """Dias da semana como lista de inteiros (0 = segunda)."""
+        return [int(d) for d in (self.dias_semana or "").split(",") if d.strip().isdigit()]
+
+    @dias.setter
+    def dias(self, valores):
+        self.dias_semana = ",".join(str(d) for d in sorted({int(v) for v in valores})) or None
+
+    @property
+    def info_tipo(self):
+        return TIPOS_TAREFA.get(self.tipo, TIPOS_TAREFA["pontual"])
+
+    @property
+    def descricao_recorrencia(self):
+        if self.tipo == "diaria":
+            return "Todos os dias"
+        if self.tipo == "semanal":
+            dias = self.dias
+            if dias == [0, 1, 2, 3, 4]:
+                return "Dias úteis"
+            if dias == [5, 6]:
+                return "Fins de semana"
+            return ", ".join(DIAS_SEMANA[d] for d in dias) or "Sem dias definidos"
+        return self.data.strftime("%d/%m/%Y")
+
+
+class Ocorrencia(database.Model):
+    """Uma tarefa num dia específico, com o seu status (pendente, feita, adiada, pulada)."""
+    __table_args__ = (
+        database.UniqueConstraint("tarefa_id", "data", name="uq_ocorrencia_tarefa_data"),
+        database.Index("ix_ocorrencia_familia_data", "familia_id", "data"),
+    )
+    id = database.Column(database.Integer, primary_key=True)
+    familia_id = database.Column(database.Integer, database.ForeignKey("familia.id", ondelete="CASCADE"), nullable=False)
+    tarefa_id = database.Column(database.Integer, database.ForeignKey("tarefa.id", ondelete="CASCADE"), nullable=False)
+    data = database.Column(database.Date, nullable=False)
+    status = database.Column(database.String(10), nullable=False, default="pendente")
+    concluida_em = database.Column(database.DateTime(timezone=True))
+    concluida_por_id = database.Column(database.Integer, database.ForeignKey("usuario.id", ondelete="SET NULL"))
+
+    tarefa = database.relationship("Tarefa", back_populates="ocorrencias")
+    concluida_por = database.relationship("Usuario")
+
+    @property
+    def info_status(self):
+        return STATUS_OCORRENCIA.get(self.status, STATUS_OCORRENCIA["pendente"])
+
+    @property
+    def feita(self):
+        return self.status == "feita"
+
+    @property
+    def atrasada(self):
+        """Só tarefas pontuais acumulam atraso; recorrentes perdidas não viram pilha de pendências."""
+        return self.status == "pendente" and self.data < data_hoje() and self.tarefa.tipo == "pontual"

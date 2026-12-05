@@ -11,12 +11,13 @@ from decimal import Decimal
 
 from flask_wtf import FlaskForm
 from wtforms import (BooleanField, DateField, DecimalField, EmailField, IntegerField, PasswordField,
-                     SelectField, StringField, SubmitField, TextAreaField)
+                     SelectField, SelectMultipleField, StringField, SubmitField, TextAreaField, TimeField)
+from wtforms.widgets import CheckboxInput, ListWidget
 from wtforms.validators import (DataRequired, Email, EqualTo, Length, NumberRange, Optional, Regexp,
                                 ValidationError)
 
 from app import data_hoje
-from app.models import Usuario
+from app.models import DIAS_SEMANA, PRIORIDADES, TIPOS_TAREFA, Usuario
 
 
 class FormBase(FlaskForm):
@@ -28,7 +29,8 @@ FORMAS_PAGAMENTO = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédit
                     "Transferência", "Débito automático"]
 MOEDAS = [("BRL", "Real (R$)"), ("USD", "Dólar (US$)"), ("EUR", "Euro (€)")]
 ICONES = ["💰", "💼", "🎓", "👪", "📈", "🧾", "🔁", "⚖️", "🏠", "🛒", "🚗", "🩺", "📚", "🎉", "📌",
-          "🔀", "💡", "📱", "🐾", "👕", "✈️", "🎁", "🏛️", "💳"]
+          "🔀", "💡", "📱", "🐾", "👕", "✈️", "🎁", "🏛️", "💳",
+          "💊", "🧹", "🧺", "🗑️", "🍽️", "🏃", "🧘", "📞", "🛏️", "🌱", "🐶", "✅"]
 
 valor_validadores = [DataRequired("Informe o valor."),
                      NumberRange(min=Decimal("0.01"), max=Decimal("9999999999.99"), message="Valor inválido.")]
@@ -174,7 +176,7 @@ class FormPreferencias(FormBase):
 
 class FormCategoria(FormBase):
     nome = StringField("Nome", validators=[DataRequired(), Length(max=60)])
-    tipo = SelectField("Tipo", choices=[("despesa", "Despesa"), ("receita", "Receita")])
+    tipo = SelectField("Tipo", choices=[("despesa", "Despesa"), ("receita", "Receita"), ("tarefa", "Tarefa")])
     cor = StringField("Cor", default="#bf9b30",
                       validators=[DataRequired(), Regexp(r"^#[0-9a-fA-F]{6}$", message="Cor inválida.")],
                       render_kw={"type": "color"})
@@ -209,3 +211,45 @@ class FormMembro(FormBase):
     def validate_email(self, email):
         if Usuario.query.filter_by(email=email.data.lower().strip()).first():
             raise ValidationError("E-mail já cadastrado.")
+
+
+# ------------------------------------------------------------------ agenda de tarefas
+class CaixasDeSelecao(SelectMultipleField):
+    """Lista de checkboxes (usada para os dias da semana)."""
+    widget = ListWidget(prefix_label=False)
+    option_widget = CheckboxInput()
+
+
+class FormTarefa(FormBase):
+    titulo = StringField("O que precisa ser feito?", validators=[DataRequired("Escreva a tarefa."), Length(max=120)],
+                         render_kw={"placeholder": "Ex.: Tomar o remédio, levar o lixo, pagar a luz",
+                                    "autofocus": True})
+    tipo = SelectField("Repetição", choices=[(k, f"{v['icone']} {v['rotulo']}") for k, v in TIPOS_TAREFA.items()],
+                       default="pontual")
+    # Sem Optional(): ele interromperia a cadeia e o validate_dias abaixo não rodaria
+    dias = CaixasDeSelecao("Dias da semana", coerce=int, choices=list(enumerate(DIAS_SEMANA)))
+    data = DateField("Data (pontual) ou início (repetição)", default=data_hoje, validators=[DataRequired()])
+    data_fim = DateField("Repetir até (opcional)", validators=[Optional()])
+    horario = TimeField("Horário (opcional)", validators=[Optional()])
+    prioridade = SelectField("Prioridade", coerce=int, choices=list(PRIORIDADES.items()), default=2)
+    categoria_id = SelectField("Categoria", coerce=int, validators=[Optional()])
+    responsavel_id = SelectField("Responsável", coerce=int, validators=[Optional()])
+    descricao = TextAreaField("Detalhes / passo a passo (opcional)", validators=[Optional(), Length(max=2000)],
+                              render_kw={"placeholder": "Dica: quebre em passos pequenos, um por linha."})
+    ativa = BooleanField("Ativa", default=True)
+    botao = SubmitField("Salvar tarefa")
+
+    def validate_dias(self, campo):
+        if self.tipo.data == "semanal" and not campo.data:
+            raise ValidationError("Escolha pelo menos um dia da semana.")
+
+    def validate_data_fim(self, campo):
+        if campo.data and self.data.data and campo.data < self.data.data:
+            raise ValidationError("A data final deve ser depois do início.")
+
+
+class FormTarefaRapida(FormBase):
+    """Captura rápida: só o título, vira tarefa pontual para hoje."""
+    titulo = StringField("Nova tarefa para hoje", validators=[DataRequired("Escreva a tarefa."), Length(max=120)],
+                         render_kw={"placeholder": "Anote antes de esquecer…", "autocomplete": "off"})
+    botao = SubmitField("Adicionar")

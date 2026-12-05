@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import item_ocorrencia, estado_vazio %}
+{% block title %}Semana · Agenda Pessoal{% endblock %}
+{% block content %}
+<section class="pagina-cabecalho">
+    <div>
+        <h1 class="pagina-titulo">Semana</h1>
+        <p class="pagina-subtitulo">{{ segunda|data_extenso(false) }} a {{ domingo|data_extenso(false) }}
+            {% if ate_hoje %}· {{ feitas }} de {{ ate_hoje }} feitas até hoje{% endif %}</p>
+    </div>
+    <div class="botoes">
+        <a href="{{ url_for('semana', dia=anterior.isoformat()) }}" class="botao botao-fantasma" aria-label="Semana anterior">‹ Anterior</a>
+        <a href="{{ url_for('semana') }}" class="botao botao-fantasma">Esta semana</a>
+        <a href="{{ url_for('semana', dia=proxima.isoformat()) }}" class="botao botao-fantasma" aria-label="Próxima semana">Próxima ›</a>
+        <a href="{{ url_for('tarefa_form') }}" class="botao botao-primario">+ Tarefa</a>
+    </div>
+</section>
+
+{% set vazia = dias.values()|map('length')|sum == 0 %}
+{% if vazia %}
+<section class="cartao">
+    {{ estado_vazio('vazio-agenda.svg', 'Nada agendado nesta semana',
+                    'Crie tarefas diárias, semanais ou pontuais e elas aparecem aqui, dia a dia.',
+                    url_for('tarefa_form'), 'Criar tarefa', '+') }}
+</section>
+{% else %}
+<section class="semana">
+    {% for dia, lista in dias.items() %}
+    <article class="semana-dia {{ 'semana-dia-hoje' if dia == hoje }} {{ 'semana-dia-passado' if dia < hoje }}">
+        <header class="semana-dia-cabecalho">
+            <span class="semana-dia-nome">{{ DIAS_SEMANA[dia.weekday()] }}</span>
+            <span class="semana-dia-numero">{{ dia.day }}</span>
+            {% if lista %}<span class="semana-dia-contagem">{{ lista|selectattr('feita')|list|length }}/{{ lista|length }}</span>{% endif %}
+        </header>
+        <ul class="lista-tarefas">
+            {% for oc in lista %}{{ item_ocorrencia(oc, compacto=true) }}{% else %}
+            <li class="semana-livre texto-suave">Livre</li>{% endfor %}
+        </ul>
+        <a href="{{ url_for('tarefa_form', data=dia.isoformat()) }}" class="semana-adicionar" aria-label="Adicionar tarefa em {{ dia|data }}">+ adicionar</a>
+    </article>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

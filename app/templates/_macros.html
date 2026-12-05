@@ -70,6 +70,50 @@
     </div>
 {% endmacro %}
 
+{# Botão de ação (POST + CSRF) sobre uma ocorrência de tarefa #}
+{% macro acao_ocorrencia(oc, acao, rotulo, classe="botao botao-fantasma botao-pequeno", titulo=none) %}
+    <form action="{{ url_for('ocorrencia_acao', id_ocorrencia=oc.id, acao=acao) }}" method="POST" class="acao-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" class="{{ classe }}"{% if titulo %} title="{{ titulo }}" aria-label="{{ titulo }}"{% endif %}>{{ rotulo }}</button>
+    </form>
+{% endmacro %}
+
+{# Uma tarefa do dia: botão redondo de "feito", título, detalhes e ações.
+   compacto=true é a versão usada na Semana e no Dashboard. #}
+{% macro item_ocorrencia(oc, compacto=false, mostrar_data=false) %}
+    {% set t = oc.tarefa %}
+    <li class="tarefa {{ 'tarefa-feita' if oc.feita }} {{ 'tarefa-pulada' if oc.status == 'pulada' }} {{ 'tarefa-atrasada' if oc.atrasada }} {{ 'tarefa-compacta' if compacto }} {{ 'tarefa-alta' if t.prioridade == 3 }}"
+        style="--cor-tipo: {{ t.info_tipo.cor }}">
+        {% if oc.status == 'pendente' %}
+            {{ acao_ocorrencia(oc, 'concluir', '', 'tarefa-check', 'Marcar “' ~ t.titulo ~ '” como feita') }}
+        {% else %}
+            {{ acao_ocorrencia(oc, 'desfazer', '✓' if oc.feita else '–', 'tarefa-check tarefa-check-marcado', 'Desfazer “' ~ t.titulo ~ '”') }}
+        {% endif %}
+        <div class="tarefa-corpo">
+            <span class="tarefa-titulo">{{ t.titulo }}</span>
+            <span class="tarefa-meta">
+                {% if t.horario %}<span class="tarefa-hora">🕑 {{ t.horario|hora }}</span>{% endif %}
+                {% if mostrar_data or oc.atrasada %}<span class="{{ 'negativo' if oc.atrasada }}">{{ 'desde ' if oc.atrasada }}{{ oc.data|data }}</span>{% endif %}
+                {% if not compacto %}<span class="tarefa-tipo">{{ t.info_tipo.icone }} {{ t.descricao_recorrencia if t.tipo != 'pontual' else t.info_tipo.rotulo }}</span>{% endif %}
+                {% if t.categoria and not compacto %}<span class="etiqueta-categoria" style="--cor-cat: {{ t.categoria.cor }}">{{ t.categoria.icone }} {{ t.categoria.nome }}</span>{% endif %}
+                {% if t.responsavel %}<span title="Responsável">👤 {{ t.responsavel.nome.split()[0] }}</span>{% endif %}
+                {% if t.prioridade == 3 %}<span class="tarefa-prioridade">❗ prioridade alta</span>{% endif %}
+                {% if oc.feita and oc.concluida_por and not compacto %}<span>feita por {{ oc.concluida_por.nome.split()[0] }}</span>{% endif %}
+            </span>
+            {% if t.descricao and not compacto %}
+                <details class="tarefa-detalhes"><summary>Ver detalhes</summary><p>{{ t.descricao }}</p></details>
+            {% endif %}
+        </div>
+        {% if oc.status == 'pendente' and not compacto %}
+        <div class="tarefa-acoes">
+            {{ acao_ocorrencia(oc, 'adiar', 'Amanhã', titulo='Adiar “' ~ t.titulo ~ '” para amanhã') }}
+            {% if t.tipo != 'pontual' %}{{ acao_ocorrencia(oc, 'pular', 'Pular', titulo='Pular “' ~ t.titulo ~ '” hoje') }}{% endif %}
+            <a href="{{ url_for('tarefa_form', id_tarefa=t.id, voltar='hoje') }}" class="botao-icone" title="Editar tarefa" aria-label="Editar “{{ t.titulo }}”">✎</a>
+        </div>
+        {% endif %}
+    </li>
+{% endmacro %}
+
 {% macro etiqueta_categoria(cat) %}
     <span class="etiqueta-categoria" style="--cor-cat: {{ cat.cor }}">{{ cat.icone }} {{ cat.nome }}</span>
 {% endmacro %}

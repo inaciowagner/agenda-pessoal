@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "_macros.html" import item_ocorrencia, estado_vazio, campo %}
+{% block title %}Hoje · Agenda Pessoal{% endblock %}
+{% block content %}
+<section class="pagina-cabecalho">
+    <div>
+        <h1 class="pagina-titulo">Hoje</h1>
+        <p class="pagina-subtitulo">{{ dia|data_extenso|capitalize }}</p>
+    </div>
+    <div class="botoes">
+        <div class="segmentado" role="group" aria-label="Filtrar tarefas">
+            <a href="{{ url_for('hoje') }}" class="segmentado-link {{ 'ativo' if not minhas }}">Família</a>
+            <a href="{{ url_for('hoje', minhas=1) }}" class="segmentado-link {{ 'ativo' if minhas }}">Só as minhas</a>
+        </div>
+        <a href="{{ url_for('tarefa_form', voltar='hoje') }}" class="botao botao-primario">+ Tarefa</a>
+    </div>
+</section>
+
+{# Progresso do dia: dá a sensação de avanço sem cobrar demais #}
+<section class="cartao progresso-dia">
+    <div class="progresso-dia-topo">
+        <strong class="progresso-dia-numero">{{ feitas }} de {{ total }}</strong>
+        <span class="texto-suave">
+            {% if not total %}Nenhuma tarefa marcada para hoje.
+            {% elif feitas == total %}Tudo feito por hoje. Pode descansar! 🎉
+            {% elif feitas == 0 %}Comece pela mais fácil: uma de cada vez.
+            {% elif feitas * 2 >= total %}Mais da metade feita, continue assim!
+            {% else %}Bom começo! Siga no seu ritmo.{% endif %}
+        </span>
+    </div>
+    <div class="barra barra-grossa" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ feitas }}" aria-label="Tarefas feitas hoje">
+        <div class="barra-preenchida" style="width: {{ (feitas / total * 100) if total else 0 }}%"></div>
+    </div>
+    <form method="POST" action="{{ url_for('tarefa_rapida') }}" class="captura-rapida">
+        {{ form_rapido.hidden_tag() }}
+        {{ form_rapido.titulo(class="formulario-entrada", **{"aria-label": form_rapido.titulo.label.text}) }}
+        {{ form_rapido.botao(class="botao botao-primario") }}
+    </form>
+</section>
+
+{% if contas %}
+<section class="cartao alertas">
+    <div class="cartao-cabecalho">
+        <h2 class="cartao-titulo">💸 Contas para pagar hoje</h2>
+        <a href="{{ url_for('contas_pagar') }}" class="link">Ver todas</a>
+    </div>
+    <ul class="alertas-lista">
+        {% for c in contas %}
+        <li class="alerta-item {{ 'alerta-item-atraso' if c.dias_para_vencer < 0 else 'alerta-item-proximo' }}">
+            <span class="alerta-tipo">A pagar</span>
+            <span class="alerta-descricao">{{ c.descricao }}</span>
+            <span class="alerta-prazo">{% if c.dias_para_vencer < 0 %}venceu há {{ -c.dias_para_vencer }} dia(s){% else %}vence hoje{% endif %}</span>
+            <strong class="alerta-valor">{{ c.valor|moeda(moeda) }}</strong>
+            <a href="{{ url_for('conta_pagar_baixa', id_conta=c.id) }}" class="botao botao-sucesso botao-pequeno">Pagar</a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{% if atrasadas %}
+<section class="cartao cartao-atencao">
+    <h2 class="cartao-titulo">⏰ Ficaram para trás ({{ atrasadas|length }})</h2>
+    <p class="texto-suave">Sem culpa: faça agora, empurre para amanhã ou edite a data.</p>
+    <ul class="lista-tarefas">
+        {% for oc in atrasadas %}{{ item_ocorrencia(oc) }}{% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+<section class="cartao">
+    <h2 class="cartao-titulo">Para fazer</h2>
+    {% if pendentes %}
+        <ul class="lista-tarefas">
+            {% for oc in pendentes %}{{ item_ocorrencia(oc) }}{% endfor %}
+        </ul>
+    {% elif total %}
+        {{ estado_vazio('vazio-tudo-certo.svg', 'Tudo feito por hoje!', 'Você concluiu todas as tarefas do dia. Que tal olhar a semana?',
+                        url_for('semana'), 'Ver a semana') }}
+    {% else %}
+        {{ estado_vazio('vazio-tarefas.svg', 'Nenhuma tarefa para hoje',
+                        'Cadastre rotinas diárias (remédio, refeições), semanais (lixo, feira) ou compromissos pontuais.',
+                        url_for('tarefa_form', voltar='hoje'), 'Criar tarefa', '+') }}
+    {% endif %}
+</section>
+
+{% if concluidas %}
+<details class="cartao concluidas">
+    <summary class="cartao-titulo">✔ Concluídas hoje ({{ concluidas|length }})</summary>
+    <ul class="lista-tarefas">
+        {% for oc in concluidas %}{{ item_ocorrencia(oc) }}{% endfor %}
+    </ul>
+</details>
+{% endif %}
+{% endblock %}
