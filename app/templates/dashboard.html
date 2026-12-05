@@ -1,12 +1,72 @@
 {% extends "base.html" %}
-{% from "_macros.html" import etiqueta_status, etiqueta_categoria %}
+{% from "_macros.html" import etiqueta_status, etiqueta_categoria, item_ocorrencia, estado_vazio %}
 {% block title %}Dashboard · Agenda Pessoal{% endblock %}
 {% block content %}
 <section class="pagina-cabecalho">
     <div>
         <h1 class="pagina-titulo">Visão geral</h1>
-        <p class="pagina-subtitulo">{{ inicio|data }} a {{ fim|data }}</p>
+        <p class="pagina-subtitulo">{{ hoje|data_extenso|capitalize }}</p>
     </div>
+    <div class="botoes">
+        <a href="{{ url_for('tarefa_form') }}" class="botao botao-fantasma">+ Tarefa</a>
+        <a href="{{ url_for('despesa_form') }}" class="botao botao-primario">+ Despesa</a>
+    </div>
+</section>
+
+{# ======================= TAREFAS ======================= #}
+<h2 class="secao-titulo">✅ Tarefas</h2>
+{% set t = tarefas %}
+<section class="indicadores">
+    <a href="{{ url_for('hoje') }}" class="indicador indicador-tarefa indicador-link">
+        <span class="indicador-rotulo">Hoje</span>
+        <strong class="indicador-valor">{{ t.hoje_feitas }} de {{ t.hoje_total }}</strong>
+        <span class="indicador-nota">{% if not t.hoje_total %}nada agendado{% elif t.hoje_feitas == t.hoje_total %}tudo feito 🎉{% else %}{{ t.hoje_total - t.hoje_feitas }} para fazer{% endif %}</span>
+    </a>
+    <a href="{{ url_for('hoje') }}" class="indicador {{ 'indicador-despesa' if t.atrasadas else 'indicador-receita' }} indicador-link">
+        <span class="indicador-rotulo">Ficaram para trás</span>
+        <strong class="indicador-valor {{ 'negativo' if t.atrasadas }}">{{ t.atrasadas|length }}</strong>
+        <span class="indicador-nota">tarefas pontuais pendentes</span>
+    </a>
+    <a href="{{ url_for('semana') }}" class="indicador indicador-semana indicador-link">
+        <span class="indicador-rotulo">Esta semana</span>
+        <strong class="indicador-valor">{{ t.semana.taxa if t.semana.taxa is not none else '—' }}{{ '%' if t.semana.taxa is not none }}</strong>
+        <span class="indicador-nota">{{ t.semana.feitas }} de {{ t.semana.total }} feitas até hoje</span>
+    </a>
+    <article class="indicador indicador-saldo">
+        <span class="indicador-rotulo">Sequência</span>
+        <strong class="indicador-valor">{{ t.sequencia }} dia{{ 's' if t.sequencia != 1 }}</strong>
+        <span class="indicador-nota">seguidos com tudo feito</span>
+    </article>
+</section>
+
+<section class="grade grade-2">
+    <article class="cartao">
+        <div class="cartao-cabecalho">
+            <h2 class="cartao-titulo">Próximas de hoje</h2>
+            <a href="{{ url_for('hoje') }}" class="link">Abrir Hoje</a>
+        </div>
+        {% if t.proximas %}
+            <ul class="lista-tarefas">{% for oc in t.proximas %}{{ item_ocorrencia(oc, compacto=true) }}{% endfor %}</ul>
+        {% elif t.hoje_total %}
+            {{ estado_vazio('vazio-tudo-certo.svg', 'Tudo feito por hoje!', pequeno=true) }}
+        {% else %}
+            {{ estado_vazio('vazio-tarefas.svg', 'Nenhuma tarefa para hoje', 'Crie rotinas e compromissos para não depender da memória.',
+                            url_for('tarefa_form'), 'Criar tarefa', '+', pequeno=true) }}
+        {% endif %}
+    </article>
+    <article class="cartao">
+        <h2 class="cartao-titulo">Tarefas feitas nos últimos 14 dias</h2>
+        {% if graficos.tarefas.feitas|sum + graficos.tarefas.nao_feitas|sum %}
+            <div class="grafico"><canvas id="grafico-tarefas" aria-label="Tarefas feitas e não feitas por dia"></canvas></div>
+        {% else %}
+            {{ estado_vazio('vazio-relatorios.svg', 'Ainda sem histórico', 'O gráfico aparece depois dos primeiros dias com tarefas.', pequeno=true) }}
+        {% endif %}
+    </article>
+</section>
+
+{# ======================= FINANÇAS ======================= #}
+<div class="secao-cabecalho">
+    <h2 class="secao-titulo">💰 Finanças <small class="texto-suave">{{ inicio|data }} a {{ fim|data }}</small></h2>
     <form method="GET" class="seletor-periodo" id="form-periodo">
         <div class="segmentado">
             {% for valor, rotulo in [('atual','Mês atual'),('anterior','Mês anterior'),('personalizado','Personalizado')] %}
@@ -23,8 +83,7 @@
             <button class="botao botao-primario botao-pequeno">Aplicar</button>
         </div>
     </form>
-</section>
-
+</div>
 <section class="indicadores">
     <article class="indicador indicador-receita">
         <span class="indicador-rotulo">Receitas realizadas</span>
@@ -84,7 +143,8 @@
         {% if graficos.categorias.valores %}
             <div class="grafico"><canvas id="grafico-categorias" aria-label="Despesas por categoria"></canvas></div>
         {% else %}
-            <p class="texto-suave vazio-pequeno">Nenhuma despesa no período.</p>
+            {{ estado_vazio('vazio-financas.svg', 'Nenhuma despesa no período', url_acao=url_for('despesa_form'),
+                            texto_acao='Lançar despesa', icone_acao='+', pequeno=true, lazy=true) }}
         {% endif %}
     </article>
     <article class="cartao">
@@ -135,6 +195,18 @@
     const moeda = v => v.toLocaleString('pt-BR', {style: 'currency', currency: '{{ moeda }}'});
     Chart.defaults.font.family = 'Inter, sans-serif';
     Chart.defaults.color = '#6b5d78';
+
+    const elTar = document.getElementById('grafico-tarefas');
+    if (elTar) {
+        new Chart(elTar, {
+            type: 'bar',
+            data: {labels: dados.tarefas.rotulos, datasets: [
+                {label: 'Feitas', data: dados.tarefas.feitas, backgroundColor: '#198754', borderRadius: 5},
+                {label: 'Não feitas', data: dados.tarefas.nao_feitas, backgroundColor: '#E4D8F1', borderRadius: 5}]},
+            options: {maintainAspectRatio: false, scales: {x: {stacked: true}, y: {stacked: true, ticks: {precision: 0}}},
+                plugins: {legend: {position: 'bottom'}}}
+        });
+    }
 
     const elCat = document.getElementById('grafico-categorias');
     if (elCat) {

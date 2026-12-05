@@ -21,11 +21,13 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from app import app, bcrypt, data_hoje, database
+from app.agenda import (inicio_da_semana, ocorrencias_do_dia, pontuais_atrasadas, resumo_periodo,
+                        sequencia_dias)
 from app.forms import (FormBaixaPagamento, FormBaixaRecebimento, FormCategoria, FormContaPagar,
                        FormContaReceber, FormCriarConta, FormDespesa, FormFiltro, FormLogin, FormMembro,
                        FormPerfil, FormPreferencias, FormReceita, FormRelatorio, FormSenha)
 from app.models import Categoria, ContaPagar, ContaReceber, Despesa, Familia, Receita, Usuario
-from app.utils import (atualizar_status_vencidos, despesas_por_categoria, gerar_csv, gerar_pdf,
+from app.utils import (atualizar_status_vencidos, despesas_por_categoria, gerar_csv, gerar_csv_tarefas, gerar_pdf,
                        obter_da_familia, opcoes_categorias, orcamento_vs_realizado, periodo_ciclo,
                        serie_mensal, somar_meses, total_despesas, total_receitas)
 
@@ -169,7 +171,20 @@ def dashboard():
     ultimas = (Despesa.query.filter_by(familia_id=familia.id)
                .order_by(Despesa.data_pagamento.desc(), Despesa.id.desc()).limit(5).all())
 
+    # ----- tarefas: o dia de hoje, a semana e os últimos 14 dias
+    ocs_hoje = ocorrencias_do_dia(familia.id, hoje)
+    tarefas = {
+        "hoje_total": len(ocs_hoje), "hoje_feitas": sum(o.feita for o in ocs_hoje),
+        "proximas": [o for o in ocs_hoje if o.status == "pendente"][:6],
+        "atrasadas": pontuais_atrasadas(familia.id), "semana": resumo_periodo(familia.id, inicio_da_semana(hoje), hoje),
+        "sequencia": sequencia_dias(familia.id),
+    }
+    ultimos_dias = resumo_periodo(familia.id, hoje - timedelta(days=13), hoje)["por_dia"]
+
     graficos = {
+        "tarefas": {"rotulos": [d["dia"].strftime("%d/%m") for d in ultimos_dias],
+                    "feitas": [d["feitas"] for d in ultimos_dias],
+                    "nao_feitas": [d["total"] - d["feitas"] for d in ultimos_dias]},
         "categorias": {"rotulos": [c.nome for c, _ in por_categoria], "valores": [float(v) for _, v in por_categoria],
                        "cores": [c.cor for c, _ in por_categoria]},
         "mensal": {"rotulos": [s["rotulo"] for s in serie], "receitas": [float(s["receitas"]) for s in serie],
@@ -179,7 +194,7 @@ def dashboard():
                            despesas=despesas, saldo_atual=saldo_atual, saldo_previsto=saldo_previsto,
                            alertas_pagar=alertas_pagar, alertas_receber=alertas_receber,
                            orcamento=[o for o in orcamento if o["planejado"]], ultimas=ultimas,
-                           graficos=graficos, moeda=familia.moeda)
+                           graficos=graficos, moeda=familia.moeda, tarefas=tarefas)
 
 
 # =========================================================== 3. RECEITAS
@@ -551,6 +566,8 @@ def _dados_relatorio(form, familia):
     contas.sort(key=lambda x: x[2])
 
     ano = form.ano.data or fim.year
+    conteudo = form.conteudo.data if form.conteudo.data in ("tudo", "tarefas", "financas") else "tudo"
+    tarefas = resumo_periodo(familia.id, inicio, fim) if conteudo != "financas" else None
     orcamento, n_meses = orcamento_vs_realizado(familia.id, inicio, fim)
     # fluxo mensal do período (no máximo 24 meses para manter o relatório legível)
     meses = min(24, (fim.year - inicio.year) * 12 + fim.month - inicio.month + 1)
@@ -558,7 +575,21 @@ def _dados_relatorio(form, familia):
     return {"inicio": inicio, "fim": fim, "movimentos": movimentos, "contas": contas,
             "resumo": {"receitas": rec, "despesas": desp, "saldo": rec - desp},
             "orcamento": orcamento, "n_meses": n_meses, "fluxo": fluxo,
-            "anual": serie_mensal(familia.id, ano=ano), "ano": ano}
+            "anual": serie_mensal(familia.id, ano=ano), "ano": ano, "conteudo": conteudo, "tarefas": tarefas,
+            "serie_tarefas": _serie_tarefas(tarefas["por_dia"]) if tarefas else []}
+
+
+def _serie_tarefas(por_dia):
+    """Feitas x não feitas por dia (até 62 dias) ou por semana (períodos maiores), para o gráfico."""
+    if len(por_dia) <= 62:
+        return [{"rotulo": d["dia"].strftime("%d/%m"), "feitas": d["feitas"], "total": d["total"]} for d in por_dia]
+    semanas = {}
+    for d in por_dia:
+        segunda = inicio_da_semana(d["dia"])
+        s = semanas.setdefault(segunda, {"rotulo": f"sem. {segunda:%d/%m}", "feitas": 0, "total": 0})
+        s["feitas"] += d["feitas"]
+        s["total"] += d["total"]
+    return list(semanas.values())
 
 
 def _fluxo_periodo(familia_id, inicio, meses):
@@ -609,14 +640,28 @@ def relatorio_csv():
                     headers={"Content-Disposition": f"attachment; filename={nome}"})
 
 
+@app.route("/relatorios/tarefas.csv")
+@login_required
+def relatorio_tarefas_csv():
+    form = _form_relatorio()
+    form.conteudo.data = "tarefas"
+    dados = _dados_relatorio(form, familia_atual())
+    nome = f"tarefas_{dados['inicio']:%Y%m%d}_{dados['fim']:%Y%m%d}.csv"
+    return Response(gerar_csv_tarefas(dados["tarefas"]["ocorrencias"]), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename={nome}"})
+
+
 @app.route("/relatorios/pdf")
 @login_required
 def relatorio_pdf():
     familia = familia_atual()
     dados = _dados_relatorio(_form_relatorio(), familia)
     periodo = f"Período: {dados['inicio']:%d/%m/%Y} a {dados['fim']:%d/%m/%Y} — {familia.nome}"
-    pdf = gerar_pdf("Relatório financeiro — Agenda Pessoal", periodo, dados["resumo"],
-                    dados["movimentos"], dados["orcamento"], dados["fluxo"], familia.moeda)
+    titulo = {"tudo": "Relatório de tarefas e finanças", "tarefas": "Relatório de tarefas",
+              "financas": "Relatório financeiro"}[dados["conteudo"]]
+    pdf = gerar_pdf(f"{titulo} — Agenda Pessoal", periodo, dados["resumo"],
+                    dados["movimentos"], dados["orcamento"], dados["fluxo"], familia.moeda,
+                    tarefas=dados["tarefas"], incluir_financas=dados["conteudo"] != "tarefas")
     nome = f"relatorio_{dados['inicio']:%Y%m%d}_{dados['fim']:%Y%m%d}.pdf"
     return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f"attachment; filename={nome}"})
 

@@ -150,6 +150,8 @@ class FormRelatorio(FormBase):
     class Meta:
         csrf = False
 
+    conteudo = SelectField("Conteúdo", choices=[("tudo", "Tarefas e finanças"), ("tarefas", "Só tarefas"),
+                                                ("financas", "Só finanças")], default="tudo")
     data_inicio = DateField("De", validators=[Optional()])
     data_fim = DateField("Até", validators=[Optional()])
     tipo = SelectField("Movimentação", choices=[("todos", "Receitas e despesas"), ("receita", "Somente receitas"),

@@ -1,6 +1,7 @@
 """
 Funções auxiliares de regra de negócio: períodos, somatórios, atualização de
-status de contas vencidas, séries para gráficos e exportação (CSV / PDF).
+status de contas vencidas, séries para gráficos e exportação (CSV / PDF) das
+finanças e das tarefas.
 """
 
 import csv
@@ -159,13 +160,33 @@ def gerar_csv(movimentos):
     return "﻿" + saida.getvalue()
 
 
-def gerar_pdf(titulo, periodo, resumo, movimentos, orcamento, serie, moeda):
-    """PDF A4 com resumo, orçamento x realizado, fluxo mensal e movimentações (ReportLab)."""
+def gerar_csv_tarefas(ocorrencias):
+    """CSV das ocorrências de tarefas no período (uma linha por tarefa por dia)."""
+    from app.models import STATUS_OCORRENCIA, TIPOS_TAREFA
+    saida = io.StringIO()
+    escritor = csv.writer(saida, delimiter=";")
+    escritor.writerow(["Data", "Tarefa", "Repetição", "Categoria", "Responsável", "Status", "Concluída por"])
+    for o in ocorrencias:
+        t = o.tarefa
+        escritor.writerow([o.data.strftime("%d/%m/%Y"), t.titulo, TIPOS_TAREFA[t.tipo]["rotulo"],
+                           t.categoria.nome if t.categoria else "", t.responsavel.nome if t.responsavel else "",
+                           STATUS_OCORRENCIA[o.status]["rotulo"], o.concluida_por.nome if o.concluida_por else ""])
+    return "\ufeff" + saida.getvalue()
+
+
+def gerar_pdf(titulo, periodo, resumo, movimentos, orcamento, serie, moeda, tarefas=None, incluir_financas=True):
+    """
+    PDF A4 (ReportLab) com as seções de tarefas (taxa de conclusão, por tipo,
+    categoria e responsável) e/ou de finanças (resumo, orçamento x realizado,
+    fluxo mensal e movimentações).
+    """
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import cm
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    from app.models import TIPOS_TAREFA
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=1.5 * cm, rightMargin=1.5 * cm,
@@ -173,6 +194,7 @@ def gerar_pdf(titulo, periodo, resumo, movimentos, orcamento, serie, moeda):
     estilos = getSampleStyleSheet()
     roxo = colors.HexColor("#5B2E86")
     m = lambda v: formatar_moeda(v, moeda)  # noqa: E731
+    pct = lambda v: "—" if v is None else f"{v}%"  # noqa: E731
 
     def tabela(dados, larguras):
         t = Table(dados, colWidths=larguras, repeatRows=1)
@@ -186,22 +208,50 @@ def gerar_pdf(titulo, periodo, resumo, movimentos, orcamento, serie, moeda):
 
     h2 = estilos["Heading2"]
     h2.textColor = roxo
-    conteudo = [Paragraph(titulo, estilos["Title"]), Paragraph(periodo, estilos["Normal"]), Spacer(1, 10),
-                tabela([["Receitas", "Despesas", "Saldo do período"],
-                        [m(resumo["receitas"]), m(resumo["despesas"]), m(resumo["saldo"])]], [6 * cm] * 3)]
-    if orcamento:
-        conteudo += [Paragraph("Orçamento planejado x realizado", h2),
-                     tabela([["Categoria", "Planejado", "Realizado", "Diferença"]] +
-                            [[o["categoria"].nome, m(o["planejado"]), m(o["realizado"]), m(o["diferenca"])]
-                             for o in orcamento], [7 * cm, 3.6 * cm, 3.6 * cm, 3.6 * cm])]
-    conteudo += [Paragraph("Fluxo de caixa mensal", h2),
-                 tabela([["Mês", "Entradas", "Saídas", "Saldo"]] +
-                        [[s["rotulo"], m(s["receitas"]), m(s["despesas"]), m(s["saldo"])] for s in serie],
-                        [4.5 * cm, 4.4 * cm, 4.4 * cm, 4.5 * cm])]
-    conteudo += [Paragraph(f"Movimentações ({len(movimentos)})", h2),
-                 tabela([["Data", "Tipo", "Categoria", "Descrição", "Valor"]] +
-                        [[x["data"].strftime("%d/%m/%Y"), x["tipo"], x["categoria"][:22], x["descricao"][:40],
-                          m(x["valor"])] for x in movimentos],
-                        [2.2 * cm, 1.8 * cm, 3.6 * cm, 7 * cm, 3.2 * cm])]
+    conteudo = [Paragraph(titulo, estilos["Title"]), Paragraph(periodo, estilos["Normal"]), Spacer(1, 10)]
+
+    if tarefas is not None:
+        conteudo += [Paragraph("Tarefas", h2),
+                     tabela([["Taxa de conclusão", "Feitas", "Não feitas", "Puladas", "Total"],
+                             [pct(tarefas["taxa"]), tarefas["feitas"], tarefas["pendentes"], tarefas["puladas"],
+                              tarefas["total"]]], [4.4 * cm, 3.3 * cm, 3.3 * cm, 3.3 * cm, 3.5 * cm])]
+        if tarefas["total"]:
+            conteudo += [Spacer(1, 8),
+                         tabela([["Repetição", "Feitas", "Total", "Taxa"]] +
+                                [[TIPOS_TAREFA[k]["rotulo"], v["feitas"], v["total"], pct(v["taxa"])]
+                                 for k, v in tarefas["por_tipo"].items()], [7 * cm, 3.6 * cm, 3.6 * cm, 3.6 * cm]),
+                         Spacer(1, 8),
+                         tabela([["Categoria", "Feitas", "Total", "Taxa"]] +
+                                [[c["categoria"].nome if c["categoria"] else "Sem categoria", c["feitas"], c["total"],
+                                  pct(c["taxa"])] for c in tarefas["por_categoria"]],
+                                [7 * cm, 3.6 * cm, 3.6 * cm, 3.6 * cm]),
+                         Spacer(1, 8),
+                         tabela([["Responsável", "Feitas", "Total", "Taxa"]] +
+                                [[r["responsavel"].nome if r["responsavel"] else "Qualquer pessoa", r["feitas"],
+                                  r["total"], pct(r["taxa"])] for r in tarefas["por_responsavel"]],
+                                [7 * cm, 3.6 * cm, 3.6 * cm, 3.6 * cm])]
+            if tarefas["mais_adiadas"]:
+                conteudo += [Spacer(1, 8),
+                             tabela([["Mais adiadas ou puladas", "Vezes"]] +
+                                    [[t.titulo[:60], n] for t, n in tarefas["mais_adiadas"]], [14.2 * cm, 3.6 * cm])]
+
+    if incluir_financas:
+        conteudo += [Paragraph("Finanças", h2),
+                     tabela([["Receitas", "Despesas", "Saldo do período"],
+                             [m(resumo["receitas"]), m(resumo["despesas"]), m(resumo["saldo"])]], [6 * cm] * 3)]
+        if orcamento:
+            conteudo += [Paragraph("Orçamento planejado x realizado", h2),
+                         tabela([["Categoria", "Planejado", "Realizado", "Diferença"]] +
+                                [[o["categoria"].nome, m(o["planejado"]), m(o["realizado"]), m(o["diferenca"])]
+                                 for o in orcamento], [7 * cm, 3.6 * cm, 3.6 * cm, 3.6 * cm])]
+        conteudo += [Paragraph("Fluxo de caixa mensal", h2),
+                     tabela([["Mês", "Entradas", "Saídas", "Saldo"]] +
+                            [[s["rotulo"], m(s["receitas"]), m(s["despesas"]), m(s["saldo"])] for s in serie],
+                            [4.5 * cm, 4.4 * cm, 4.4 * cm, 4.5 * cm])]
+        conteudo += [Paragraph(f"Movimentações ({len(movimentos)})", h2),
+                     tabela([["Data", "Tipo", "Categoria", "Descrição", "Valor"]] +
+                            [[x["data"].strftime("%d/%m/%Y"), x["tipo"], x["categoria"][:22], x["descricao"][:40],
+                              m(x["valor"])] for x in movimentos],
+                            [2.2 * cm, 1.8 * cm, 3.6 * cm, 7 * cm, 3.2 * cm])]
     doc.build(conteudo)
     return buffer.getvalue()

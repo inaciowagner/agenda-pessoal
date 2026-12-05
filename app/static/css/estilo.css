@@ -392,6 +392,16 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 
 .vazio { text-align: center; padding: 48px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 
+/* ----------------------------------------------------------- seções do dashboard e relatórios */
+.secao-titulo { font-family: var(--fonte-titulo); font-size: 20px; color: var(--primaria-escura); margin: 8px 0 14px; }
+.secao-titulo small { font-family: var(--fonte); font-weight: 500; margin-left: 6px; }
+.secao-cabecalho { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
+.secao-cabecalho .secao-titulo { margin-bottom: 14px; }
+.indicador-link { color: inherit; transition: transform .12s, box-shadow .12s; }
+.indicador-link:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(75, 42, 99, .14); }
+.indicador-tarefa { border-top-color: var(--primaria); }
+.indicador-semana { border-top-color: var(--destaque); }
+
 /* ----------------------------------------------------------- agenda de tarefas */
 .segmentado-link { display: block; padding: 7px 14px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--texto-suave); }
 .segmentado-link.ativo { background: var(--primaria); color: #fff; }

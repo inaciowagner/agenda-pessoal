@@ -135,7 +135,7 @@ def popular_tarefas_demo(familia, admin, membro, cat, hoje):
           categoria=cat["Estudos"], responsavel=admin),
         t(titulo="Ligar para a mãe", tipo="semanal", dias=[6], data=inicio, categoria=cat["Família"]),
         t(titulo="Regar as plantas", tipo="semanal", dias=[0, 3], data=inicio, categoria=cat["Casa"], prioridade=1),
-        t(titulo="Renovar a receita do remédio", tipo="pontual", data=hoje - timedelta(days=2), prioridade=3,
+        t(titulo="Renovar a receita do remédio", tipo="pontual", data=hoje - timedelta(days=5), prioridade=3,
           categoria=cat["Saúde e remédios"], responsavel=admin),
         t(titulo="Pagar a conta de luz", tipo="pontual", data=hoje, horario=time(12, 0),
           categoria=cat["Finanças"], descricao="Está em Contas a pagar: depois de pagar, dê baixa lá também."),
