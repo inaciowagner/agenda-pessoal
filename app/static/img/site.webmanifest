@@ -1,0 +1,20 @@
+{
+  "name": "Agenda Pessoal",
+  "short_name": "Agenda",
+  "icons": [
+    {
+      "src": "/static/img/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#4B2A63",
+  "background_color": "#F5F3F8",
+  "display": "standalone",
+  "start_url": "/"
+}

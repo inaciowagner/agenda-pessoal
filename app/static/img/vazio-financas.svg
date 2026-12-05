@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="Nenhum lançamento"><title>Nenhum lançamento</title>
+<circle cx="120" cy="92" r="72" fill="#F1EAF8"/>
+<circle cx="38" cy="40" r="4" fill="#B48CD9" opacity=".6"/><circle cx="206" cy="58" r="6" fill="#B48CD9" opacity=".45"/>
+<circle cx="200" cy="150" r="3.5" fill="#6E4A8A" opacity=".5"/>
+
+<rect x="66" y="58" width="106" height="74" rx="14" fill="#FFF" stroke="#E4D8F1" stroke-width="3"/>
+<path d="M66 76h106" stroke="#E4D8F1" stroke-width="3"/>
+<rect x="138" y="88" width="34" height="26" rx="8" fill="#5B2E86"/>
+<circle cx="151" cy="101" r="4.5" fill="#FFF"/>
+<circle cx="96" cy="48" r="15" fill="#FFC107"/><circle cx="96" cy="48" r="10" fill="none" stroke="#FFF" stroke-width="2.5" opacity=".7"/>
+<rect x="80" y="96" width="36" height="7" rx="3.5" fill="#E4D8F1"/>
+<rect x="80" y="110" width="24" height="7" rx="3.5" fill="#E4D8F1"/>
+<circle cx="170" cy="136" r="21" fill="#FFF"/><circle cx="170" cy="136" r="17" fill="#5B2E86"/><path d="M170 127v18M161 136h18" stroke="#FFF" stroke-width="4" stroke-linecap="round"/></svg>

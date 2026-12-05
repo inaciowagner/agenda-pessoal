@@ -1,0 +1,5 @@
+# Dependências apenas de desenvolvimento (não vão para produção)
+-r requirements.txt
+pytest
+fonttools      # tools/gerar_artes.py: converte textos em curvas
+cairosvg       # tools/gerar_artes.py: rasteriza SVG quando rsvg-convert não está instalado

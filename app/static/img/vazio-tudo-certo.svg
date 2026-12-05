@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="Nenhum problema encontrado"><title>Nenhum problema encontrado</title>
+<circle cx="120" cy="92" r="72" fill="#F1EAF8"/>
+<circle cx="38" cy="40" r="4" fill="#B48CD9" opacity=".6"/><circle cx="206" cy="58" r="6" fill="#B48CD9" opacity=".45"/>
+<circle cx="200" cy="150" r="3.5" fill="#6E4A8A" opacity=".5"/>
+
+<rect x="78" y="40" width="84" height="104" rx="12" fill="#FFF" stroke="#E4D8F1" stroke-width="3"/>
+<rect x="100" y="32" width="40" height="18" rx="6" fill="#5B2E86"/>
+<rect x="94" y="68" width="52" height="7" rx="3.5" fill="#E4D8F1"/>
+<rect x="94" y="86" width="40" height="7" rx="3.5" fill="#E4D8F1"/>
+<rect x="94" y="104" width="46" height="7" rx="3.5" fill="#E4D8F1"/>
+<circle cx="158" cy="132" r="21" fill="#FFF"/><circle cx="158" cy="132" r="17" fill="#198754"/><path d="M149 132l6 6 12-13" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>

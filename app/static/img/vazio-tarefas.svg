@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="Nenhuma tarefa"><title>Nenhuma tarefa</title>
+<circle cx="120" cy="92" r="72" fill="#F1EAF8"/>
+<circle cx="38" cy="40" r="4" fill="#B48CD9" opacity=".6"/><circle cx="206" cy="58" r="6" fill="#B48CD9" opacity=".45"/>
+<circle cx="200" cy="150" r="3.5" fill="#6E4A8A" opacity=".5"/>
+
+<rect x="74" y="36" width="92" height="112" rx="12" fill="#FFF" stroke="#E4D8F1" stroke-width="3"/>
+<rect x="100" y="28" width="40" height="18" rx="6" fill="#5B2E86"/>
+<rect x="88" y="62" width="14" height="14" rx="4" fill="#FFF" stroke="#B48CD9" stroke-width="2" stroke-dasharray="3 2.5"/><rect x="110" y="65" width="42" height="7" rx="3.5" fill="#E4D8F1"/>
+<rect x="88" y="88" width="14" height="14" rx="4" fill="#FFF" stroke="#B48CD9" stroke-width="2" stroke-dasharray="3 2.5"/><rect x="110" y="91" width="34" height="7" rx="3.5" fill="#E4D8F1"/>
+<rect x="88" y="114" width="14" height="14" rx="4" fill="#FFF" stroke="#B48CD9" stroke-width="2" stroke-dasharray="3 2.5"/><rect x="110" y="117" width="38" height="7" rx="3.5" fill="#E4D8F1"/>
+<circle cx="164" cy="136" r="21" fill="#FFF"/><circle cx="164" cy="136" r="17" fill="#5B2E86"/><path d="M164 127v18M155 136h18" stroke="#FFF" stroke-width="4" stroke-linecap="round"/></svg>

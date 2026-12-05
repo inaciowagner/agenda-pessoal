@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="Nenhum membro"><title>Nenhum membro</title>
+<circle cx="120" cy="92" r="72" fill="#F1EAF8"/>
+<circle cx="38" cy="40" r="4" fill="#B48CD9" opacity=".6"/><circle cx="206" cy="58" r="6" fill="#B48CD9" opacity=".45"/>
+<circle cx="200" cy="150" r="3.5" fill="#6E4A8A" opacity=".5"/>
+<g transform="translate(92 100) scale(0.85)"><circle cy="-22" r="16" fill="#FFF" stroke="#B48CD9" stroke-width="3" stroke-dasharray="6 5"/><path d="M-30 30a30 30 0 0 1 60 0z" fill="#FFF" stroke="#B48CD9" stroke-width="3" stroke-dasharray="6 5"/></g><g transform="translate(140 92) scale(1)"><circle cy="-22" r="16" fill="#FFF" stroke="#B48CD9" stroke-width="3" stroke-dasharray="6 5"/><path d="M-30 30a30 30 0 0 1 60 0z" fill="#FFF" stroke="#B48CD9" stroke-width="3" stroke-dasharray="6 5"/></g><circle cx="172" cy="128" r="21" fill="#FFF"/><circle cx="172" cy="128" r="17" fill="#5B2E86"/><path d="M172 119v18M163 128h18" stroke="#FFF" stroke-width="4" stroke-linecap="round"/></svg>
