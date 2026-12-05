@@ -12,6 +12,37 @@
     b) tarefas semanais;
     c) tarefas pontuais.
 
+## Como rodar
+
+```bash
+docker compose up -d                      # PostgreSQL na porta 5433
+cp .env.example .env                      # e gere uma SECRET_KEY
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/python criarDB.py --demo         # APAGA tudo e cria a família demo (demo@familia.com / demo12345)
+venv/bin/python main.py                   # http://127.0.0.1:5000
+venv/bin/python -m pytest -q              # testes (SQLite temporário, não toca no Postgres)
+venv/bin/python tools/verificar_telas.py  # screenshots 360/768/1280 + checagem de layout (app rodando na 5050)
+```
+
+Sem Alembic: `python criarDB.py` (sem `--demo`) cria as tabelas novas e mantém as existentes. Colunas novas em tabelas já existentes exigem `ALTER TABLE` manual.
+
+## Arquitetura
+
+- `app/__init__.py`: Flask, extensões, filtros Jinja (`moeda`, `data`, `data_extenso`, `hora`).
+- `app/models.py`: finanças (`Familia`, `Usuario`, `Categoria`, `Receita`, `Despesa`, `ContaPagar`, `ContaReceber`) e agenda (`Tarefa`, `Ocorrencia`). **Rótulos, ícones e cores de tipos de tarefa, status e prioridades vêm só dos dicts `TIPOS_TAREFA`, `STATUS_OCORRENCIA` e `PRIORIDADES`.**
+- `app/agenda.py`: regras da agenda. `ocorre_em`/`datas_no_periodo` são puras; ocorrências são geradas sob demanda (`gerar_ocorrencias`), sem job em segundo plano.
+- `app/routes.py`: autenticação, dashboard, finanças, relatórios, configurações. `app/routes_agenda.py`: Hoje, Semana, Tarefas e ações nas ocorrências.
+- `app/utils.py`: períodos, somatórios, exportação CSV/PDF.
+- Categorias de tarefa usam a mesma tabela `Categoria` com `tipo="tarefa"`.
+
+Regras da agenda (pensadas para TDAH):
+- Tarefa = regra (diária, semanal com dias marcados, pontual). Ocorrência = a tarefa num dia, com status `pendente`, `feita`, `adiada` ou `pulada`.
+- Só tarefas **pontuais** acumulam atraso ("Ficaram para trás"). Recorrentes perdidas contam como não feitas no relatório, mas não viram pilha de pendências.
+- "Adiar" empurra para amanhã; numa recorrente que já acontece amanhã, vira "pulada". Adiadas não entram na taxa de conclusão; puladas não quebram a sequência de dias.
+- Editar uma tarefa remove só as ocorrências futuras pendentes que deixaram de valer; o histórico fica.
+
+Convenções herdadas: tudo filtrado por `familia_id` (use `obter_da_familia` para buscar por id), alterações sempre via POST com CSRF, valores em `Numeric(12, 2)`, sem frameworks JS (só Chart.js via CDN nos gráficos).
+
 ## Identidade visual
 
 Paleta da marca: `#2E1A40` (roxo escuro), `#4B2A63` (theme-color), `#5B2E86` (primária), `#6E4A8A`, `#B48CD9` (lilás), `#E4D8F1`, `#F1EAF8`. No CSS (`app/static/css/estilo.css`) elas são as variáveis `--roxo-escuro`, `--primaria-escura`, `--primaria`, `--roxo-claro`, `--destaque`, `--lilas-claro` e `--lilas-fundo`. Verde, vermelho e laranja continuam semânticos (entrada/feito, saída/atraso, atenção).

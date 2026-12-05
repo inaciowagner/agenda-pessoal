@@ -3,3 +3,4 @@
 pytest
 fonttools      # tools/gerar_artes.py: converte textos em curvas
 cairosvg       # tools/gerar_artes.py: rasteriza SVG quando rsvg-convert não está instalado
+playwright     # tools/verificar_telas.py: screenshots e checagens de layout

@@ -46,3 +46,10 @@ def test_serie_de_tarefas_agrupa_por_semana_em_periodos_longos():
     assert 13 <= len(serie) <= 14
     assert sum(s["total"] for s in serie) == 180 and sum(s["feitas"] for s in serie) == 90
     assert len(_serie_tarefas(por_dia[:30])) == 30
+
+
+def test_pagina_403_usa_ilustracao_propria(app):
+    from app.routes import acesso_negado
+    with app.test_request_context("/qualquer"):
+        html, codigo = acesso_negado(None)
+    assert codigo == 403 and "erro-403.svg" in html and "Ir para o login" in html

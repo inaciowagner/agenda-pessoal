@@ -132,7 +132,7 @@ a { color: inherit; }
 
 .grade { display: grid; gap: 20px; margin-bottom: 20px; }
 .grade-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.grade-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grade-3 { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 
 .cartao {
     background: var(--superficie);
@@ -272,7 +272,7 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 .seletor-periodo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .seletor-periodo-datas { display: flex; gap: 8px; align-items: center; }
 .seletor-periodo-datas .formulario-entrada { width: auto; padding: 7px 10px; }
-.segmentado { display: inline-flex; background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 3px; }
+.segmentado { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 3px; }
 .segmentado-item input { position: absolute; opacity: 0; pointer-events: none; }
 .segmentado-item span { display: block; padding: 7px 14px; border-radius: 9px; font-size: 14px; font-weight: 500; cursor: pointer; color: var(--texto-suave); }
 .segmentado-item input:checked + span { background: var(--primaria); color: #fff; }
@@ -318,6 +318,7 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 
 .lista-simples { list-style: none; }
 .lista-simples li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--borda); font-size: 14px; }
+.lista-simples li > strong { white-space: nowrap; }
 .lista-simples li:last-child { border-bottom: 0; }
 
 /* ----------------------------------------------------------- filtros e tabelas */
@@ -387,7 +388,8 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 .categoria-inativa { opacity: .55; }
 .categoria-icone { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; font-size: 18px; flex-shrink: 0; }
 .avatar { background: var(--primaria); color: #fff; font-weight: 700; }
-.categoria-nome { flex: 1; display: flex; flex-direction: column; font-size: 15px; }
+.categoria-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; overflow-wrap: anywhere; }
+.categoria-item .acao-inline, .categoria-item .botao-icone { flex-shrink: 0; }
 .entrada-meta { max-width: 180px; padding: 7px 10px; }
 
 .vazio { text-align: center; padding: 48px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -411,8 +413,8 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 .progresso-dia-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
 .progresso-dia-numero { font-family: var(--fonte-titulo); font-size: 26px; color: var(--primaria); }
 .barra-grossa { height: 14px; }
-.captura-rapida { display: flex; gap: 8px; }
-.captura-rapida .formulario-entrada { flex: 1; }
+.captura-rapida { display: flex; flex-wrap: wrap; gap: 8px; }
+.captura-rapida .formulario-entrada { flex: 1 1 220px; }
 
 .cartao-atencao { border-left: 5px solid var(--vermelho); }
 .cartao-atencao > .texto-suave { margin: -8px 0 10px; }
@@ -504,7 +506,8 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 
 @media (max-width: 760px) {
     .conteudo { padding: 20px 16px 40px; }
-    .grade-2, .grade-3, .formulario-grade { grid-template-columns: 1fr; }
+    .grade-2, .formulario-grade { grid-template-columns: minmax(0, 1fr); }
+    .segmentado-item span { padding: 7px 10px; }
     .semana { grid-template-columns: 1fr; }
     .semana-dia { min-height: 0; }
     .tarefa { flex-wrap: wrap; }
