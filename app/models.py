@@ -116,10 +116,24 @@ class Despesa(database.Model):
     forma_pagamento = database.Column(database.String(30), nullable=False, default="Pix")
     observacoes = database.Column(database.Text)
     criado_em = database.Column(database.DateTime(timezone=True), nullable=False, default=agora)
+    # Compra parcelada no cartão: cada parcela é uma Despesa no seu mês, ligadas pelo parcelamento_id
+    parcelamento_id = database.Column(database.String(32), index=True)
+    parcela_atual = database.Column(database.SmallInteger)
+    total_parcelas = database.Column(database.SmallInteger)
+    valor_total = database.Column(DINHEIRO)                      # valor total da compra
 
     categoria = database.relationship("Categoria")
     usuario = database.relationship("Usuario")
     conta_pagar = database.relationship("ContaPagar", back_populates="despesa")
+
+    @property
+    def descricao_completa(self):
+        """Descrição com o número da parcela, ex.: "Geladeira (3/10)"."""
+        return f"{self.descricao} ({self.parcela_atual}/{self.total_parcelas})" if self.total_parcelas else self.descricao
+
+    @property
+    def futura(self):
+        return self.data_pagamento > data_hoje()
 
 
 class ContaPagar(database.Model):

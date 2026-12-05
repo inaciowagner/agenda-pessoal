@@ -2,7 +2,8 @@
 criarDB.py — cria as tabelas no PostgreSQL e (opcionalmente) popula dados de demonstração.
 
 Uso (com o ambiente virtual ativo e o .env configurado):
-    python criarDB.py           -> cria as tabelas que ainda não existem
+    python criarDB.py           -> cria as tabelas que ainda não existem e aplica as migrações
+                                   (colunas novas em tabelas antigas; seguro rodar várias vezes)
     python criarDB.py --demo    -> APAGA TUDO e recria com uma família de demonstração
                                    (finanças + tarefas com 4 semanas de histórico)
                                    login: demo@familia.com   senha: demo12345
@@ -17,7 +18,7 @@ from app import app, bcrypt, data_hoje, database
 from app.agenda import gerar_ocorrencias
 from app.models import Categoria, ContaPagar, ContaReceber, Despesa, Familia, Ocorrencia, Receita, Tarefa, Usuario
 from app.routes import criar_categorias_padrao
-from app.utils import atualizar_status_vencidos, somar_meses
+from app.utils import atualizar_status_vencidos, calcular_parcelas, somar_meses
 
 
 def valor(minimo, maximo):
@@ -79,6 +80,13 @@ def popular_demo():
             database.session.add(Despesa(familia_id=familia.id, categoria=cat[categoria], usuario=admin,
                                          descricao=desc, valor=valor(vmin, vmax), data_pagamento=dia(d),
                                          forma_pagamento=forma))
+
+    # Compra parcelada no cartão: 10x, começou há 3 meses (parcelas passadas e futuras)
+    for numero, dia, v in calcular_parcelas(Decimal("3290.00"), 10, somar_meses(hoje.replace(day=1), -3).replace(day=12)):
+        database.session.add(Despesa(familia_id=familia.id, categoria=cat["Moradia"], usuario=admin,
+                                     descricao="Geladeira nova", valor=v, data_pagamento=dia,
+                                     forma_pagamento="Cartão de crédito parcelado", parcelamento_id="demo-geladeira",
+                                     parcela_atual=numero, total_parcelas=10, valor_total=Decimal("3290.00")))
 
     # Contas a pagar: atrasada, próximas, recorrente e parcelada
     database.session.add_all([
@@ -171,9 +179,31 @@ def popular_tarefas_demo(familia, admin, membro, cat, hoje):
     database.session.commit()
 
 
+# Migrações simples (o projeto não usa Alembic): colunas adicionadas depois da
+# criação das tabelas. "IF NOT EXISTS" torna cada comando seguro de repetir.
+MIGRACOES = [
+    # compra parcelada no cartão de crédito
+    "ALTER TABLE despesa ADD COLUMN IF NOT EXISTS parcelamento_id VARCHAR(32)",
+    "ALTER TABLE despesa ADD COLUMN IF NOT EXISTS parcela_atual SMALLINT",
+    "ALTER TABLE despesa ADD COLUMN IF NOT EXISTS total_parcelas SMALLINT",
+    "ALTER TABLE despesa ADD COLUMN IF NOT EXISTS valor_total NUMERIC(12, 2)",
+    "CREATE INDEX IF NOT EXISTS ix_despesa_parcelamento_id ON despesa (parcelamento_id)",
+]
+
+
+def migrar():
+    if database.engine.dialect.name != "postgresql":
+        return
+    with database.engine.begin() as conexao:
+        for comando in MIGRACOES:
+            conexao.execute(database.text(comando))
+    print(f"Migrações aplicadas ({len(MIGRACOES)} comandos).")
+
+
 with app.app_context():
     if "--demo" in sys.argv:
         popular_demo()
     else:
         database.create_all()
+        migrar()
         print("Tabelas criadas (as existentes foram mantidas).")

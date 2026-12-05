@@ -5,7 +5,7 @@
 <section class="pagina-cabecalho">
     <div>
         <h1 class="pagina-titulo">Despesas</h1>
-        <p class="pagina-subtitulo">Saídas financeiras já pagas</p>
+        <p class="pagina-subtitulo">Saídas pagas e parcelas do cartão de crédito</p>
     </div>
     <a href="{{ url_for('despesa_form') }}" class="botao botao-primario">+ Nova despesa</a>
 </section>
@@ -22,6 +22,8 @@
             <tr>
                 <td data-rotulo="Data">{{ d.data_pagamento|data }}</td>
                 <td data-rotulo="Descrição">{{ d.descricao }}
+                    {% if d.total_parcelas %}<span class="selo" title="Parcela de uma compra de {{ d.valor_total|moeda(moeda) }}">💳 {{ d.parcela_atual }}/{{ d.total_parcelas }}</span>{% endif %}
+                    {% if d.futura %}<span class="selo selo-futura" title="Parcela de um mês futuro">a vencer</span>{% endif %}
                     {% if d.conta_pagar_id %}<span class="selo" title="Gerada pela baixa de conta a pagar">vinculada</span>{% endif %}
                     {% if d.observacoes %}<small class="tabela-obs">{{ d.observacoes }}</small>{% endif %}</td>
                 <td data-rotulo="Categoria">{{ etiqueta_categoria(d.categoria) }}</td>

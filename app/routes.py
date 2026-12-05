@@ -14,8 +14,9 @@ próprios dados. Exclusões e baixas são sempre POST com token CSRF.
 
 from datetime import date, timedelta
 from urllib.parse import urlsplit
+from uuid import uuid4
 
-from flask import Response, flash, redirect, render_template, request, url_for
+from flask import Response, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -23,11 +24,11 @@ from sqlalchemy.exc import IntegrityError
 from app import app, bcrypt, data_hoje, database
 from app.agenda import (inicio_da_semana, ocorrencias_do_dia, pontuais_atrasadas, resumo_periodo,
                         sequencia_dias)
-from app.forms import (FormBaixaPagamento, FormBaixaRecebimento, FormCategoria, FormContaPagar,
+from app.forms import (CARTAO_PARCELADO, FormBaixaPagamento, FormBaixaRecebimento, FormCategoria, FormContaPagar,
                        FormContaReceber, FormCriarConta, FormDespesa, FormFiltro, FormLogin, FormMembro,
                        FormPerfil, FormPreferencias, FormReceita, FormRelatorio, FormSenha)
 from app.models import Categoria, ContaPagar, ContaReceber, Despesa, Familia, Receita, Usuario
-from app.utils import (atualizar_status_vencidos, despesas_por_categoria, gerar_csv, gerar_csv_tarefas, gerar_pdf,
+from app.utils import (atualizar_status_vencidos, calcular_parcelas, despesas_por_categoria, gerar_csv, gerar_csv_tarefas, gerar_pdf,
                        obter_da_familia, opcoes_categorias, orcamento_vs_realizado, periodo_ciclo,
                        serie_mensal, somar_meses, total_despesas, total_receitas)
 
@@ -168,7 +169,7 @@ def dashboard():
     por_categoria = despesas_por_categoria(familia.id, inicio, fim)
     serie = serie_mensal(familia.id, meses=6)
     orcamento, _ = orcamento_vs_realizado(familia.id, inicio, fim)
-    ultimas = (Despesa.query.filter_by(familia_id=familia.id)
+    ultimas = (Despesa.query.filter(Despesa.familia_id == familia.id, Despesa.data_pagamento <= hoje)   # sem parcelas futuras
                .order_by(Despesa.data_pagamento.desc(), Despesa.id.desc()).limit(5).all())
 
     # ----- tarefas: o dia de hoje, a semana e os últimos 14 dias
@@ -288,17 +289,56 @@ def despesa_form(id_despesa=None):
     despesa = obter_da_familia(Despesa, id_despesa) if id_despesa else None
     form = FormDespesa(obj=despesa)
     form.categoria_id.choices = opcoes_categorias("despesa", incluir_id=despesa.categoria_id if despesa else None)
+    if despesa:   # parcelamento só na criação; na edição cada parcela é alterada individualmente
+        del form.valor_total, form.total_parcelas
     if form.validate_on_submit():
+        obter_da_familia(Categoria, form.categoria_id.data)
+        if despesa is None and form.parcelado:
+            n = _criar_parcelas(form)
+            flash(f"Compra parcelada em {n}x lançada: uma despesa por mês.", "sucesso")
+            return redirect(url_for("despesas"))
         if despesa is None:
             despesa = Despesa(familia_id=current_user.familia_id, usuario_id=current_user.id)
             database.session.add(despesa)
         form.populate_obj(despesa)
-        obter_da_familia(Categoria, form.categoria_id.data)
         database.session.commit()
         flash("Despesa salva com sucesso.", "sucesso")
         return redirect(url_for("despesas"))
-    return render_template("formulario.html", form=form, titulo="Editar despesa" if despesa else "Nova despesa",
-                           voltar=url_for("despesas"))
+    parcelas = []
+    if despesa and despesa.parcelamento_id:
+        parcelas = (Despesa.query.filter_by(familia_id=current_user.familia_id, parcelamento_id=despesa.parcelamento_id)
+                    .order_by(Despesa.parcela_atual).all())
+    return render_template("despesas/form.html", form=form, despesa=despesa, parcelas=parcelas,
+                           titulo="Editar despesa" if despesa else "Nova despesa", voltar=url_for("despesas"),
+                           CARTAO_PARCELADO=CARTAO_PARCELADO, moeda=familia_atual().moeda)
+
+
+def _criar_parcelas(form):
+    """Uma Despesa por parcela: a 1ª na data informada, as demais no mesmo dia dos meses seguintes."""
+    total, n = form.valor_total.data, form.total_parcelas.data
+    grupo = uuid4().hex
+    for numero, dia, valor in calcular_parcelas(total, n, form.data_pagamento.data):
+        database.session.add(Despesa(
+            familia_id=current_user.familia_id, usuario_id=current_user.id, categoria_id=form.categoria_id.data,
+            descricao=form.descricao.data.strip(), valor=valor, data_pagamento=dia, forma_pagamento=CARTAO_PARCELADO,
+            observacoes=form.observacoes.data or None, parcelamento_id=grupo, parcela_atual=numero,
+            total_parcelas=n, valor_total=total))
+    database.session.commit()
+    return n
+
+
+@app.route("/despesas/parcelamento/<parcelamento_id>/excluir", methods=["POST"])
+@login_required
+def parcelamento_excluir(parcelamento_id):
+    """Exclui todas as parcelas de uma compra parcelada."""
+    parcelas = Despesa.query.filter_by(familia_id=current_user.familia_id, parcelamento_id=parcelamento_id).all()
+    if not parcelas:
+        abort(404)
+    for d in parcelas:
+        database.session.delete(d)
+    database.session.commit()
+    flash(f"Compra parcelada excluída ({len(parcelas)} parcelas).", "sucesso")
+    return redirect(url_for("despesas"))
 
 
 @app.route("/despesas/<int:id_despesa>/excluir", methods=["POST"])
@@ -547,7 +587,7 @@ def _dados_relatorio(form, familia):
         if cat:
             q = q.filter(Despesa.categoria_id == cat)
         movimentos += [{"data": d.data_pagamento, "tipo": "Despesa", "categoria": d.categoria.nome,
-                        "cor": d.categoria.cor, "descricao": d.descricao, "detalhe": d.forma_pagamento,
+                        "cor": d.categoria.cor, "descricao": d.descricao_completa, "detalhe": d.forma_pagamento,
                         "valor": d.valor} for d in q]
     movimentos.sort(key=lambda m: m["data"])
     rec = sum((m["valor"] for m in movimentos if m["tipo"] == "Receita"), 0)

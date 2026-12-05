@@ -1,0 +1,147 @@
+{# Formulário de despesa, com a opção de compra parcelada no cartão de crédito #}
+{% extends "base.html" %}
+{% from "_macros.html" import campo %}
+{% block title %}{{ titulo }} · Agenda Pessoal{% endblock %}
+{% block content %}
+<section class="pagina-cabecalho">
+    <div>
+        <a href="{{ voltar }}" class="pagina-voltar">‹ Voltar</a>
+        <h1 class="pagina-titulo">{{ titulo }}</h1>
+    </div>
+</section>
+
+{% if parcelas %}
+<section class="cartao parcelamento-info">
+    <div class="cartao-cabecalho">
+        <h2 class="cartao-titulo">💳 Parcela {{ despesa.parcela_atual }} de {{ despesa.total_parcelas }}
+            <small class="texto-suave">· compra de {{ despesa.valor_total|moeda(moeda) }}</small></h2>
+        <form action="{{ url_for('parcelamento_excluir', parcelamento_id=despesa.parcelamento_id) }}" method="POST" class="acao-inline"
+              onsubmit="return confirm('Excluir TODAS as {{ parcelas|length }} parcelas desta compra?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <button type="submit" class="botao botao-fantasma botao-pequeno botao-perigo">Excluir todas as parcelas</button>
+        </form>
+    </div>
+    <p class="texto-suave">As alterações abaixo valem só para esta parcela.</p>
+    <ul class="parcelas-lista">
+        {% for p in parcelas %}
+        <li class="{{ 'parcela-atual' if p.id == despesa.id }} {{ 'parcela-futura' if p.futura }}">
+            <a href="{{ url_for('despesa_form', id_despesa=p.id) }}">
+                <strong>{{ p.parcela_atual }}/{{ p.total_parcelas }}</strong>
+                <span>{{ p.data_pagamento|data }}</span>
+                <span>{{ p.valor|moeda(moeda) }}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+<form method="POST" class="cartao formulario" id="form-despesa">
+    {{ form.hidden_tag() }}
+    <div class="formulario-grade">
+        {{ campo(form.descricao, "formulario-campo-largo") }}
+        {{ campo(form.forma_pagamento) }}
+        {{ campo(form.categoria_id) }}
+        {% if form.total_parcelas %}
+        <div class="formulario-campo-largo parcelamento" data-parcelado hidden>
+            <p class="parcelamento-ajuda">Preencha dois campos e o terceiro é calculado. Cada parcela vira uma despesa no seu mês.</p>
+            <div class="formulario-grade formulario-grade-3">
+                {{ campo(form.valor_total) }}
+                {{ campo(form.total_parcelas) }}
+            </div>
+            <p class="parcelamento-resumo" id="resumo-parcelas" aria-live="polite"></p>
+        </div>
+        {{ campo(form.valor) }}
+        <span data-a-vista hidden></span>
+        {% else %}
+        {{ campo(form.valor) }}
+        {% endif %}
+        {{ campo(form.data_pagamento) }}
+        {{ campo(form.observacoes, "formulario-campo-largo") }}
+    </div>
+    <div class="formulario-acoes">
+        <a href="{{ voltar }}" class="botao botao-fantasma">Cancelar</a>
+        {{ form.botao(class="botao botao-primario") }}
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+{% if form.total_parcelas %}
+<script>
+    // Compra parcelada: mostra os campos, calcula o terceiro valor e resume as parcelas
+    (function () {
+        const PARCELADO = {{ CARTAO_PARCELADO|tojson }};
+        const form = document.getElementById('form-despesa');
+        const forma = form.querySelector('[name="forma_pagamento"]');
+        const total = form.querySelector('[name="valor_total"]');
+        const numero = form.querySelector('[name="total_parcelas"]');
+        const parcela = form.querySelector('[name="valor"]');
+        const data = form.querySelector('[name="data_pagamento"]');
+        const bloco = form.querySelector('[data-parcelado]');
+        const grade = form.querySelector('.formulario-grade');
+        const resumo = document.getElementById('resumo-parcelas');
+        const campoValor = parcela.closest('.formulario-campo');
+        const rotuloValor = form.querySelector('label[for="valor"]');
+        const rotuloData = form.querySelector('label[for="data_pagamento"]');
+        const lugarAVista = form.querySelector('[data-a-vista]');
+        const moeda = v => v.toLocaleString('pt-BR', {style: 'currency', currency: {{ moeda|tojson }}});
+        const num = el => parseFloat((el.value || '').replace(',', '.'));
+        let ultimoEditado = null;
+
+        function somarMeses(iso, n) {
+            const [a, m, d] = iso.split('-').map(Number);
+            const ultimo = new Date(a, m - 1 + n + 1, 0).getDate();
+            return new Date(a, m - 1 + n, Math.min(d, ultimo));
+        }
+
+        function calcular() {
+            const n = parseInt(numero.value, 10), t = num(total), p = num(parcela);
+            if (n >= 2) {
+                if (ultimoEditado !== parcela && t > 0) {
+                    parcela.value = (Math.floor(t / n * 100) / 100).toFixed(2);
+                } else if (ultimoEditado === parcela && p > 0) {
+                    total.value = (p * n).toFixed(2);
+                }
+            }
+            atualizarResumo();
+        }
+
+        function atualizarResumo() {
+            const n = parseInt(numero.value, 10), t = num(total), p = num(parcela);
+            if (!(n >= 2 && t > 0 && p > 0)) { resumo.textContent = ''; return; }
+            const ultima = Math.round((t - p * (n - 1)) * 100) / 100;
+            let texto = `${n}× de ${moeda(p)}`;
+            if (Math.abs(ultima - p) >= 0.005) texto += ` (última de ${moeda(ultima)})`;
+            texto += ` = ${moeda(t)}`;
+            if (data.value) {
+                const fmt = d => d.toLocaleDateString('pt-BR', {month: 'short', year: 'numeric'});
+                texto += ` · de ${fmt(somarMeses(data.value, 0))} a ${fmt(somarMeses(data.value, n - 1))}`;
+            }
+            resumo.textContent = texto;
+        }
+
+        function alternar() {
+            const parcelado = forma.value === PARCELADO;
+            bloco.hidden = !parcelado;
+            // o campo "valor" é o mesmo: valor da parcela (parcelado) ou valor da despesa (à vista)
+            if (parcelado) {
+                bloco.querySelector('.formulario-grade-3').appendChild(campoValor);
+            } else {
+                grade.insertBefore(campoValor, lugarAVista);
+            }
+            rotuloValor.textContent = parcelado ? 'Valor da parcela' : 'Valor';
+            rotuloData.textContent = parcelado ? 'Data da 1ª parcela' : 'Data do pagamento';
+            total.required = numero.required = parcelado;
+            atualizarResumo();
+        }
+
+        [total, numero].forEach(el => el.addEventListener('input', () => { ultimoEditado = el; calcular(); }));
+        parcela.addEventListener('input', () => { ultimoEditado = parcela; calcular(); });
+        data.addEventListener('input', atualizarResumo);
+        forma.addEventListener('change', alternar);
+        alternar();
+    })();
+</script>
+{% endif %}
+{% endblock %}

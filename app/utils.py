@@ -44,6 +44,27 @@ def somar_meses(dia, meses):
     return date(ano, mes % 12 + 1, 1)
 
 
+def mesmo_dia_meses_depois(dia, meses):
+    """Mesmo dia `meses` meses depois; se o mês for mais curto, usa o último dia (31/01 + 1 -> 28/02)."""
+    primeiro = somar_meses(dia, meses)
+    ultimo_dia = (somar_meses(primeiro, 1) - timedelta(days=1)).day
+    return primeiro.replace(day=min(dia.day, ultimo_dia))
+
+
+def calcular_parcelas(valor_total, numero, primeira_data):
+    """
+    Divide uma compra parcelada: [(nº, data, valor), ...].
+    Parcelas iguais (arredondadas para baixo no centavo) e a última absorve a
+    diferença, para que a soma seja exatamente o valor total.
+    Ex.: R$ 100,00 em 3x -> 33,33 + 33,33 + 33,34.
+    """
+    valor_total = Decimal(valor_total).quantize(Decimal("0.01"))
+    parcela = (valor_total / numero).quantize(Decimal("0.01"), rounding="ROUND_DOWN")
+    ultima = valor_total - parcela * (numero - 1)
+    return [(n + 1, mesmo_dia_meses_depois(primeira_data, n), ultima if n == numero - 1 else parcela)
+            for n in range(numero)]
+
+
 def periodo_ciclo(referencia, dia_fechamento, deslocamento=0):
     """
     Período "mensal" da família respeitando o dia de fechamento.

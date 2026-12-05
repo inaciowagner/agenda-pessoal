@@ -394,6 +394,25 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 
 .vazio { text-align: center; padding: 48px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 
+/* ----------------------------------------------------------- compra parcelada no cartão */
+.parcelamento { padding: 16px; border: 1px dashed var(--destaque); border-radius: 12px; background: var(--lilas-fundo); }
+.parcelamento-ajuda { font-size: 13px; color: var(--texto-suave); margin-bottom: 10px; }
+.formulario-grade-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.parcelamento-resumo { margin-top: 10px; font-weight: 600; color: var(--primaria); }
+.parcelamento-resumo:empty { display: none; }
+.parcelas-lista { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.parcelas-lista a {
+    display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 10px; min-width: 88px;
+    border: 1px solid var(--borda); border-radius: 10px; font-size: 12px; background: #fff;
+}
+.parcelas-lista a:hover { background: var(--lilas-fundo); }
+.parcela-futura a { color: var(--texto-suave); border-style: dashed; }
+.parcela-atual a { border: 2px solid var(--primaria); color: var(--primaria); }
+.parcelamento-info > .texto-suave { margin: -6px 0 10px; }
+.botao-perigo { border-color: var(--vermelho); color: var(--vermelho); }
+.botao-perigo:hover { background: var(--vermelho-fundo); }
+.selo-futura { background: #eef3ff; color: #3056a8; }
+
 /* ----------------------------------------------------------- seções do dashboard e relatórios */
 .secao-titulo { font-family: var(--fonte-titulo); font-size: 20px; color: var(--primaria-escura); margin: 8px 0 14px; }
 .secao-titulo small { font-family: var(--fonte); font-weight: 500; margin-left: 6px; }
@@ -506,7 +525,7 @@ input[type="color"].formulario-entrada { height: 44px; padding: 4px; }
 
 @media (max-width: 760px) {
     .conteudo { padding: 20px 16px 40px; }
-    .grade-2, .formulario-grade { grid-template-columns: minmax(0, 1fr); }
+    .grade-2, .formulario-grade, .formulario-grade-3 { grid-template-columns: minmax(0, 1fr); }
     .segmentado-item span { padding: 7px 10px; }
     .semana { grid-template-columns: 1fr; }
     .semana-dia { min-height: 0; }

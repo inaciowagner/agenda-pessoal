@@ -24,7 +24,7 @@ venv/bin/python -m pytest -q              # testes (SQLite temporário, não toc
 venv/bin/python tools/verificar_telas.py  # screenshots 360/768/1280 + checagem de layout (app rodando na 5050)
 ```
 
-Sem Alembic: `python criarDB.py` (sem `--demo`) cria as tabelas novas e mantém as existentes. Colunas novas em tabelas já existentes exigem `ALTER TABLE` manual.
+Sem Alembic: `python criarDB.py` (sem `--demo`) cria as tabelas novas, mantém as existentes e aplica a lista `MIGRACOES` (comandos `ALTER TABLE ... IF NOT EXISTS`, seguros de repetir). **Ao adicionar uma coluna em tabela que já existe, inclua o comando em `MIGRACOES`** e rode `python criarDB.py` em cada instância (demo e `minha_agenda_pessoal`).
 
 ## Arquitetura
 
@@ -34,6 +34,7 @@ Sem Alembic: `python criarDB.py` (sem `--demo`) cria as tabelas novas e mantém 
 - `app/routes.py`: autenticação, dashboard, finanças, relatórios, configurações. `app/routes_agenda.py`: Hoje, Semana, Tarefas e ações nas ocorrências.
 - `app/utils.py`: períodos, somatórios, exportação CSV/PDF.
 - Categorias de tarefa usam a mesma tabela `Categoria` com `tipo="tarefa"`.
+- Compra parcelada no cartão (`CARTAO_PARCELADO` em `forms.py`): cada parcela é uma `Despesa` no seu mês, ligadas por `parcelamento_id`; `calcular_parcelas` (utils) faz a última parcela absorver os centavos. Editar altera uma parcela; `/despesas/parcelamento/<id>/excluir` remove a compra inteira.
 
 Regras da agenda (pensadas para TDAH):
 - Tarefa = regra (diária, semanal com dias marcados, pontual). Ocorrência = a tarefa num dia, com status `pendente`, `feita`, `adiada` ou `pulada`.

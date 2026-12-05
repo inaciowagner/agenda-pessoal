@@ -25,8 +25,11 @@ class FormBase(FlaskForm):
     class Meta:
         locales = ["pt_BR", "pt"]
 
-FORMAS_PAGAMENTO = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Boleto",
+CARTAO_PARCELADO = "Cartão de crédito parcelado"
+FORMAS_PAGAMENTO = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito", CARTAO_PARCELADO, "Boleto",
                     "Transferência", "Débito automático"]
+# Na baixa de uma conta a pagar não existe parcelamento (a conta já é uma parcela)
+FORMAS_PAGAMENTO_BAIXA = [f for f in FORMAS_PAGAMENTO if f != CARTAO_PARCELADO]
 MOEDAS = [("BRL", "Real (R$)"), ("USD", "Dólar (US$)"), ("EUR", "Euro (€)")]
 ICONES = ["💰", "💼", "🎓", "👪", "📈", "🧾", "🔁", "⚖️", "🏠", "🛒", "🚗", "🩺", "📚", "🎉", "📌",
           "🔀", "💡", "📱", "🐾", "👕", "✈️", "🎁", "🏛️", "💳",
@@ -76,13 +79,51 @@ class FormReceita(FormBase):
 
 
 class FormDespesa(FormBase):
+    """
+    Despesa à vista ou compra parcelada no cartão. No parcelado, `valor` é o
+    valor da parcela; com dois dos três campos (total, parcela, nº de parcelas)
+    a tela calcula o terceiro, e o servidor confere se batem.
+    Na edição de uma despesa, a rota remove os campos de parcelamento.
+    """
     descricao = StringField("Descrição", validators=[DataRequired(), Length(max=160)])
+    forma_pagamento = SelectField("Forma de pagamento", choices=FORMAS_PAGAMENTO)
+    valor_total = DecimalField("Valor total da compra", places=2,
+                               validators=[Optional(), NumberRange(min=Decimal("0.02"), max=Decimal("9999999999.99"),
+                                                                   message="Valor inválido.")],
+                               render_kw={"step": "0.01", "min": "0.02", "inputmode": "decimal"})
+    total_parcelas = IntegerField("Número de parcelas", validators=[Optional(), NumberRange(2, 48, "De 2 a 48 parcelas.")],
+                                  render_kw={"min": 2, "max": 48, "inputmode": "numeric"})
     valor = campo_valor()
     data_pagamento = DateField("Data do pagamento", default=data_hoje, validators=[DataRequired()])
     categoria_id = SelectField("Categoria", coerce=int, validators=[DataRequired("Escolha a categoria.")])
-    forma_pagamento = SelectField("Forma de pagamento", choices=FORMAS_PAGAMENTO)
     observacoes = TextAreaField("Observações", validators=[Optional(), Length(max=2000)])
     botao = SubmitField("Salvar despesa")
+
+    @property
+    def parcelado(self):
+        # `del form.campo` deixa o atributo como None, por isso a checagem é em _fields
+        return self.forma_pagamento.data == CARTAO_PARCELADO and "total_parcelas" in self._fields
+
+    def validate(self, extra_validators=None):
+        if not super().validate(extra_validators):
+            return False
+        if not self.parcelado:
+            return True
+        n, total, parcela = self.total_parcelas.data, self.valor_total.data, self.valor.data
+        if not n:
+            self.total_parcelas.errors.append("Informe em quantas parcelas foi a compra.")
+        if total is None:
+            self.valor_total.errors.append("Informe o valor total da compra.")
+        if not n or total is None:
+            return False
+        # tolerância de 1 centavo por parcela (arredondamento)
+        if abs(parcela * n - total) > Decimal("0.01") * n:
+            br = lambda v: f"{v:.2f}".replace(".", ",")  # noqa: E731
+            self.valor.errors.append(
+                f"{n} × {br(parcela)} = {br(parcela * n)}, mas o total informado é {br(total)}. "
+                "Se houver juros, informe o total com os juros.")
+            return False
+        return True
 
 
 class FormContaPagar(FormBase):
@@ -118,7 +159,7 @@ class FormBaixaPagamento(FormBase):
     """Dar baixa numa conta a pagar -> gera a Despesa."""
     data_pagamento = DateField("Data efetiva do pagamento", default=data_hoje, validators=[DataRequired()])
     valor = campo_valor("Valor pago")
-    forma_pagamento = SelectField("Forma de pagamento", choices=FORMAS_PAGAMENTO)
+    forma_pagamento = SelectField("Forma de pagamento", choices=FORMAS_PAGAMENTO_BAIXA)
     botao = SubmitField("Confirmar pagamento")
 
 
